@@ -1,0 +1,201 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Ion Dash</title>
+<style>
+    * {
+        touch-action: none;
+        user-select: none
+    }
+
+    body {
+        margin: 0;
+        background: #0b0b21;
+        display: grid;
+        place-items: center;
+        height: 100dvh;
+        overflow: hidden
+    }
+
+    canvas {
+        width: min(100vw, 177.77dvh);
+        image-rendering: pixelated;
+        cursor: pointer
+    }
+
+    nav {
+        position: fixed;
+        bottom: 2%;
+        width: 96%;
+        display: none;
+        justify-content: space-between
+    }
+
+    button {
+        background: #161635aa;
+        border: 2px solid white;
+        color: white;
+        border-radius: 50%;
+        width: min(16vw, 17vh);
+        aspect-ratio: 1;
+        font: bold 15px monospace
+    }
+
+    @media(pointer:coarse) {
+        body.play nav {
+            display: flex
+        }
+    }
+</style><canvas width="640" height="360"></canvas>
+<nav>
+    <div><button data-k="a">◀</button> <button data-k="d">▶</button></div>
+    <div><button data-k="w">JUMP</button> <button data-k="j">FIRE</button></div>
+</nav>
+<script>
+    const c = document.querySelector('canvas'), g = c.getContext('2d'), K = {}, ink = '#100f2b', ice = '#64fff6', pink = '#ff395d', gold = '#ffce65', white = '#fff6df', sin = Math.sin
+    let mode = 'title', p, en, shots, dust, loot, cam = 0, t = 0, score, best = 0, audio, mute = false, stage, ledges
+    try { best = +localStorage.ion || 0 } catch { }
+    function rect(x, y, w, h, f) { g.fillStyle = f; g.fillRect(Math.floor(x), Math.floor(y), w, h) }
+    function label(s, x, y, n, f = white, a = 'left') { g.font = 'bold ' + n + 'px monospace'; g.textAlign = a; g.fillStyle = f; g.fillText(s, x, y) }
+    function tone(freq, d = .08) { if (!audio || mute) return; let o = audio.createOscillator(), v = audio.createGain(); o.type = 'square'; o.frequency.value = freq; o.frequency.exponentialRampToValueAtTime(freq * .45, audio.currentTime + d); v.gain.value = .035; v.gain.exponentialRampToValueAtTime(.001, audio.currentTime + d); o.connect(v).connect(audio.destination); o.start(); o.stop(audio.currentTime + d) }
+    function start(n = 1) {
+        stage = n; cam = 0; mode = 'run'; if (n === 1) score = 0
+        p = { x: 65, y: 286, v: 0, h: 6, face: 1, jumps: 2, cd: 0, safe: 0, power: 0 }
+        shots = []; dust = []; loot = []; en = []; ledges = []
+        for (let i = 0; i < 9; i++) {
+            let x = 300 + i * 360, y = 222 - i % 2 * 24
+            ledges.push([x, y]); loot.push({ x: x + 70, y: y - 18, h: i % 3 === 2 })
+            for (let j = 0; j < n + 1; j++) {
+                let fly = j === 1; en.push({ x: x + 170 + j * 95, y: fly ? 172 : 272, fly, h: 2 + n, cd: 60 + j * 29 + i * 3 })
+            }
+        }
+        en.push({ x: 3920, y: 218, boss: true, h: 32 + n * 12, cd: 80 })
+    }
+    function press(k) {
+        if (!audio && window.AudioContext) audio = new AudioContext()
+        if (k === 'm') { mute = !mute; return }
+        if (mode !== 'run') {
+            if ([' ', 'enter', 'tap', 'p', 'escape'].includes(k)) {
+                if (mode === 'pause') mode = 'run'; else start(mode === 'clear' ? stage + 1 : 1); tone(740)
+            } return
+        }
+        if (k === 'p' || k === 'escape') { mode = 'pause'; return }
+        if (['w', 'arrowup', ' '].includes(k) && p.jumps) { p.v = -10; p.jumps--; tone(530) }
+    }
+    onkeydown = e => { let k = e.key.toLowerCase(); if (!e.repeat) press(k); K[k] = true }
+    onkeyup = e => K[e.key.toLowerCase()] = false
+    onblur = () => { for (let k in K) K[k] = false; if (mode === 'run') mode = 'pause' }
+    c.onpointerdown = e => { let b = c.getBoundingClientRect(), x = (e.clientX - b.x) * 640 / b.width, y = (e.clientY - b.y) * 360 / b.height; press(y < 44 && x > 588 ? 'm' : mode === 'run' ? 'p' : 'tap') }
+    for (let b of document.querySelectorAll('button')) { let k = b.dataset.k; b.onpointerdown = e => { b.setPointerCapture(e.pointerId); K[k] = true; press(k) }; b.onlostpointercapture = () => K[k] = false }
+    function burst(x, y, f, n) { while (n--) dust.push({ x, y, u: Math.random() * 8 - 4, v: Math.random() * 7 - 5, l: 20, f }) }
+    function hurt() { if (p.safe) return; p.safe = 90; p.h--; tone(100, .3); burst(p.x, p.y - 20, pink, 14); if (!p.h) finish('lost') }
+    function finish(m) { mode = m; best = Math.max(best, score); try { localStorage.ion = best } catch { } }
+    function tick() {
+        let dx = +(K.d || K.arrowright || 0) - (K.a || K.arrowleft || 0)
+        if (dx) p.face = dx
+        p.x = Math.max(cam + 14, Math.min(4010, p.x + dx * 3.2)); cam = Math.min(3420, Math.max(cam, p.x - 195))
+        let old = p.y; p.y += p.v += .45
+        for (let [x, y] of [...ledges, [p.x, 286]]) if (p.x >= x - 6 && p.x <= x + 146 && old <= y && p.y >= y) { p.y = y; p.v = 0; p.jumps = 2 }
+        p.safe = Math.max(0, p.safe - 1); p.power = Math.max(0, p.power - 1)
+        for (let a of loot) if (!a.used && Math.hypot(a.x - p.x, a.y - p.y + 18) < 32) { a.used = true; if (a.h) p.h = Math.min(6, p.h + 2); else p.power = 480; tone(1100); burst(a.x, a.y, ice, 12) }
+        if (--p.cd <= 0 && (K.j || K.x)) {
+            p.cd = 8; tone(340)
+            let target = en.filter(e => (e.x - p.x) * p.face > 0 && Math.abs(e.x - p.x) < 500).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0]
+            let v = target ? Math.max(-5, Math.min(5, (target.y - p.y + 20) * 9 / Math.abs(target.x - p.x))) : 0
+            for (let i of p.power ? [-1.6, 0, 1.6] : [0]) shots.push({ x: p.x + 14 * p.face, y: p.y - 20, u: 9 * p.face, v: v + i, good: true })
+        }
+        for (let e of en) {
+            if (e.x > cam + 650 || e.x < cam - 40) continue
+            if (e.fly) e.y = 174 + sin(t * .045 + e.x) * 38
+            if (e.boss) e.y = 204 + sin(t * .036) * 46
+            if (Math.hypot(e.x - p.x, e.y - p.y + 16) < (e.boss ? 56 : 25)) hurt()
+            if (--e.cd <= 0) {
+                e.cd = e.boss ? 68 - stage * 9 : 154 - stage * 18
+                let a = Math.atan2(p.y - 18 - e.y, p.x - e.x)
+                for (let i of e.boss ? [-.38, 0, .38] : [0]) shots.push({ x: e.x, y: e.y, u: 3 * Math.cos(a + i), v: 3 * sin(a + i) })
+            }
+        }
+        for (let b of shots) {
+            b.x += b.u; b.y += b.v
+            if (b.good) {
+                for (let e of en) if (e.h > 0 && Math.hypot(e.x - b.x, e.y - b.y) < (e.boss ? 49 : 19)) {
+                    b.dead = true; e.flash = 4; burst(b.x, b.y, gold, 4)
+                    if (!--e.h) { score += e.boss ? 1500 : 100; burst(e.x, e.y, pink, 30); tone(135, .22); if (e.boss && p.h) finish(stage === 2 ? 'won' : 'clear') } break
+                }
+            }
+            else if (Math.abs(b.x - p.x) < 12 && Math.abs(b.y - p.y + 18) < 19) { hurt(); b.dead = true }
+        }
+        en = en.filter(e => e.h); shots = shots.filter(b => !b.dead && b.x > cam - 20 && b.x < cam + 660 && b.y > 0 && b.y < 310)
+        dust = dust.filter(a => { a.x += a.u; a.y += a.v += .18; return --a.l })
+    }
+    const hero = [
+        '     kkkkkk    ',
+        '    kwwwwwck   ',
+        '   kwcckkkkkk  ',
+        '   kwbkkiiiik  ',
+        '   kbbkkiikk   ',
+        '    krrrrrk    ',
+        '   kccwwckkkkkk',
+        '  kwcckbkwwwiik',
+        '  kbbkccckkkkkk',
+        '   kkbbbkk     ',
+        '   kcckkck     ',
+        '  kcbk kcbk    ',
+        '  kbkk  kbkk   ',
+        ' kiick  kiick  ']
+    function runner(x, y, z, d, walk) {
+        g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(z * d, z)
+        for (let i = 0; i < 17; i++) { let h = -9 + Math.round(sin(t * .12 + i * .42) * 1.3 - i * .17); rect(-3 - i, h, 1, i > 13 ? 1 : 2, pink); if (i < 10) rect(-3 - i, h, 1, 1, '#ff804e') }
+        hero.forEach((s, j) => [...s].forEach((a, i) => { if (a != ' ') rect(i - 7, j - 14 - (walk && j > 10 && ((i < 7) === (t % 18 < 9)) ? 2 : 0), 1, 1, ({ k: ink, w: white, c: '#32bcdc', b: '#334080', r: pink, i: ice })[a]) }))
+        g.restore()
+    }
+    function sky() {
+        let night = stage === 2 && mode !== 'title', grad = g.createLinearGradient(0, 0, 0, 280)
+            ; (night ? ['#130e49', '#723dca', '#36dfe1'] : ['#392268', '#f45177', '#ffba5f']).forEach((f, i) => grad.addColorStop(i / 2, f)); rect(0, 0, 640, 360, grad)
+        for (let i = 0; i < 70; i++)rect(i * 173 % 640, i * i * 17 % 125, 2, 1, white)
+        for (let j = -82; j <= 82; j++) { let w = Math.sqrt(82 ** 2 - j * j); if (j < 0 || j % 9 > j / 24) rect(473 - w, 141 + j, 2 * w, 1, night ? ice : '#ffeb99') }
+        for (let l = 0; l < 3; l++)for (let i = 0; i < 40; i++) {
+            let x = (i * 32 - Math.floor(cam * (l + 1) * .22) % 32), q = i + Math.floor(cam * (l + 1) * .22 / 32), y = 175 + l * 43 + Math.floor(36 * sin(q * 72 + l) + 25 * sin(q * .83))
+            let f = ['#783674', '#412961', '#211b49'][l]
+            rect(x, y, 33, 310 - y, f); rect(x + 5, y - 7, 20, 8, f)
+            if (q % 4 === 0) { rect(x + 16, y - 40, 2, 40, f); rect(x + 15, y - 41, 4, 3, pink) }
+            for (let a = 0; a < 5; a++)for (let b = 0; b < 3; b++)if ((q + a * 3 + b) % 5 < 2) rect(x + 4 + b * 9, y + 5 + a * 10, 5, 3, l === 2 ? ice : '#ff9477')
+        }
+        rect(0, 286, 640, 74, ink)
+        for (let x = -Math.floor(cam) % 64; x < 640; x += 64) { rect(x, 286, 63, 5, ice); rect(x, 291, 62, 9, '#436698'); rect(x + 6, 303, 52, 3, '#332a57'); for (let i = 0; i < 5; i++)rect(x + 12 + i * 8, 313, 4, 15, '#221f44') }
+    }
+    function draw() {
+        sky()
+        if (mode === 'title') {
+            runner(478, 286, 11, 1, false)
+            g.save(); g.textAlign = 'left'; g.transform(1, 0, -.17, 1, 47, 0); g.font = '1000 99px sans-serif'
+            for (let [s, y, f] of [['ION', 119, white], ['DASH', 205, ice]]) {
+                g.lineWidth = 10; g.strokeStyle = ink; g.strokeText(s, 32, y + 5); g.fillStyle = pink; g.fillText(s, 32, y + 5); g.fillStyle = f; g.fillText(s, 32, y)
+            }
+            g.restore()
+            rect(41, 233, 228, 39, ink); rect(38, 229, 228, 39, gold); label('▶ START MISSION', 152, 255, 20, ink, 'center')
+            label('A/D  MOVE     SPACE  DOUBLE JUMP     J  FIRE     P  PAUSE', 320, 331, 15, white, 'center')
+        } else {
+            g.save(); g.translate(-Math.floor(cam), 0)
+            for (let [x, y] of ledges) { rect(x, y, 140, 14, ink); rect(x, y, 140, 4, gold); for (let i = 0; i < 7; i++)rect(x + 6 + i * 20, y + 7, 10, 3, '#835379') }
+            for (let a of loot) if (!a.used) { let y = a.y + 3 * sin(t * .1); rect(a.x - 12, y - 12, 24, 24, ink); label(a.h ? '+' : 'S', a.x, y + 7, 21, a.h ? pink : ice, 'center') }
+            if (p.safe % 8 < 5) runner(p.x, p.y, 3, p.face, p.v || K.d || K.a || K.arrowright || K.arrowleft)
+            for (let e of en) {
+                g.save(); g.translate(Math.round(e.x), Math.round(e.y)); if (e.boss) g.scale(3, 3)
+                let f = e.flash > 0 ? white : pink; if (mode === 'run') e.flash = (e.flash || 0) - 1
+                for (let i of [-1, 1]) { rect(i * 14 - 5, -6, 10, 14, ink); rect(i * 14 - 4, -5, 8, 7, f); rect(i * 14 - 3, 8, 6, e.fly || e.boss ? 4 + t % 6 : 6, gold) }
+                rect(-13, -14, 26, 26, ink); rect(-10, -16, 20, 7, f); rect(-8, -6, 16, 10, '#832759'); rect(-5, -5, 10, 7, e.cd < 24 ? white : gold); rect(-2, -5, 4, 7, ink); g.restore()
+            }
+            for (let b of shots) { rect(b.x - 5, b.y - 5, b.good ? 13 : 10, b.good ? 6 : 10, b.good ? ice : pink); rect(b.x - 2, b.y - 4, 5, 4, white) }
+            for (let a of dust) rect(a.x, a.y, 4, 4, a.f)
+            g.restore()
+            rect(0, 0, 640, 36, ink); for (let i = 0; i < 6; i++)rect(14 + i * 18, 11, 15, 14, i < p.h ? pink : '#453958')
+            label(p.power ? 'SPREAD ' + Math.ceil(p.power / 60) : 'PULSE', 135, 24, 15, ice); label('ZONE 0' + stage, 315, 24, 16, white, 'center'); label(String(score).padStart(6, '0'), 419, 24, 17, gold); label('Ⅱ', 550, 25, 20)
+            if (cam > 3270) { rect(180, 47, 280, 8, ink); rect(180, 47, 280 * (en.find(e => e.boss)?.h || 0) / (32 + 12 * stage), 8, pink) }
+            if (mode !== 'run') { rect(0, 0, 640, 360, '#100f2bdc'); label(({ pause: 'PAUSED', lost: 'SIGNAL LOST', clear: 'ZONE CLEAR', won: 'MISSION COMPLETE' })[mode], 320, 151, 42, ice, 'center'); label('SCORE ' + score + '    BEST ' + best, 320, 195, 18, white, 'center'); label('▶ ' + (mode === 'pause' ? 'RESUME' : mode === 'clear' ? 'NEXT ZONE' : 'PLAY AGAIN') + '  [ENTER]', 320, 247, 18, gold, 'center') }
+        }
+        rect(589, 4, 49, 28, ink); label(mute ? 'OFF' : 'SND', 614, 24, 14, white, 'center')
+        document.body.className = mode === 'run' ? 'play' : ''
+    }
+    let prev = 0, acc = 0
+    function frame(now) { acc += Math.min(80, now - prev); prev = now; while (acc >= 1000 / 60) { if (mode === 'run') tick(); if (mode === 'run' || mode === 'title') t++; acc -= 1000 / 60 } draw(); requestAnimationFrame(frame) } frame(0)
+</script>
