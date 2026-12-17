@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+  />
+  <title>Ion Dash</title>
+  <link rel="stylesheet" href="./src/style.css" />
+  <body>
+    <main>
+      <canvas width="640" height="360"></canvas>
+      <section id="menu" aria-label="Game menu"></section>
+      <aside id="guide"></aside>
+      <output aria-live="polite"></output>
+    </main>
+    <div id="warning" role="status"></div>
+    <nav>
+      <div><button data-k="a">◀</button> <button data-k="d">▶</button></div>
+      <div>
+        <button data-k="shift">DASH</button> <button data-k="w">JUMP</button>
+        <button data-k="j">FIRE</button>
+      </div>
+    </nav>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

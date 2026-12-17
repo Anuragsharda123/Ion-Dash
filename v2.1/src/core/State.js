@@ -1,0 +1,25 @@
+export const c = document.querySelector('canvas'),
+  g = c.getContext('2d'),
+  K = {},
+  ink = '#100f2b',
+  ice = '#64fff6',
+  pink = '#ff395d',
+  gold = '#ffce65',
+  white = '#fff6df',
+  sin = Math.sin
+export const S = {
+  mode: 'title',
+  cam: 0,
+  t: 0,
+  best: 0,
+  mute: false,
+  unlocked: 1,
+  choice: 1,
+  bank: 0,
+  lives: 5,
+  preview: 0,
+  shake: 0,
+  revived: false,
+  reward: 0,
+}
+export const profile = {}

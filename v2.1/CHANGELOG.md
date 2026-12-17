@@ -1,0 +1,35 @@
+# Ion Dash change log
+
+## 1.2.0 combat update
+
+- Enabled projectile-aware dodging and counterfire from the first zone. Added strafing, predictive aim, staggered opening attacks and faster projectiles.
+- Increased boss attack frequency and kept the full charge warning. Robots complete their sidestep before committing to the marked target.
+- Kept hit damage and health unchanged. Removed the extra 30 ticks of protection after a hit from Zone 11 onward on Normal and Hard. Easy retains the bonus.
+- Added five tactics tests and a repeatable campaign balance simulation.
+
+## 1.2.0 visual update
+
+- Added atmospheric skies and layered scenery across all ten regions, plus illuminated decks, pickups and ledges.
+- Added shaded robot armor, moving side assemblies, glowing cores, charge indicators, ground shadows and distinct boss equipment.
+- Updated aiming flashes, projectile trails, impacts, electrical arcs and blast lighting. Combat balance, collision geometry and save format remain unchanged.
+
+## 1.2.0
+
+- Added persistent levels, XP overflow, skill points, six ten-rank attributes and linked Offense, Defense and Mobility skills.
+- Added ten permanent equipment choices, coin upgrades, rarity labels, stat comparisons and five new attacks with distinct effects. Original temporary pickups and repair purchases remain available.
+- Added 25 achievements, three daily missions, three weekly missions and the seven-day login cycle. Preserved the daily zone, local scores and medals.
+- Added responsive menus, character preview, XP, armor, dash readiness, weapon switching, mission summaries and reward notices.
+- Added reward validation, run-specific pickup and kill history, single-use claim records, stale-tab detection and daily rollback checks.
+
+## 1.1
+
+- Split the original Canvas game into ES modules and added a Vite standalone export. Preserved the 30 original generated zones, region artwork, robot types, boss patterns, difficulty settings and five suits.
+- Added ground and air dashes, jump buffering, coyote time, swept collisions, pit-edge checks, ceiling bounds and two checkpoints per zone.
+- Fixed loss of campaign progress on final death. Unlimited retries replace the destructive reset. Existing lives now affect checkpoint protection. The optional coin revive remains.
+- Added contextual gameplay instructions, skip and replay, simultaneous pointer controls, input cleanup and configurable touch size and opacity.
+- Introduced backed-up local save migration, corrupted-data recovery and confirmed progress reset.
+- Reduced idle rendering, capped particles and canvas scaling, cached paths and gradients, and compacted entity arrays in place. Isolated SDK initialization and gameplay state transitions.
+
+## Compatibility
+
+The source entry now loads ES modules through the development server. Use the exported HTML for direct offline play. Existing saves migrate forward. Older game versions cannot read new progress. The previous submission and media are unchanged.
