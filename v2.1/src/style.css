@@ -145,8 +145,7 @@ nav,
 header,
 footer,
 .row,
-.line,
-.launch {
+.line {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -174,25 +173,6 @@ small {
   font-size: 0.85em;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-.launch {
-  margin: 1em 0;
-}
-.launch button {
-  height: 5.6cqw;
-  min-height: 48px;
-}
-.launch .primary {
-  flex: 1;
-  align-items: flex-start;
-  flex-direction: column;
-  gap: 0.1em;
-  font-weight: 850;
-  font-size: 1.14em;
-}
-.primary small {
-  color: #67401e;
-  font-size: 0.66em;
 }
 .tiles,
 .grid {
@@ -466,9 +446,7 @@ nav [data-k='j'] {
     padding: 4px;
     gap: 0.35em;
   }
-  .launch {
-    margin: 0.5em 0;
-  }
+
   footer {
     margin: 0;
   }
@@ -487,9 +465,7 @@ nav [data-k='j'] {
   .tiles svg {
     display: none;
   }
-  .launch button {
-    padding: 0.4em;
-  }
+
   .grid {
     gap: 0.45em;
   }
@@ -502,7 +478,7 @@ nav [data-k='j'] {
 @media (orientation: landscape) and (max-height: 470px) {
   #guide:not(:empty) {
     font-size: 11px;
-    max-width: 35%;
+    max-width: 58%;
     white-space: normal;
     display: flex;
     align-items: center;
@@ -518,5 +494,142 @@ nav [data-k='j'] {
   html:not(.land) .console {
     border-radius: 0;
     min-height: 100%;
+  }
+}
+.console.landing {
+  width: 43%;
+  margin-right: 5%;
+  padding: 2.7%;
+  border: 1px solid #9688dc85;
+  border-radius: 1.6em 0.45em;
+  background: linear-gradient(135deg, #191a40f7, #0a0922f5);
+  box-shadow:
+    0 12px 40px #0a061971,
+    inset 0 2px #7efaf9;
+}
+.eyebrow {
+  color: var(--cyan);
+  font:
+    800 1em ui-monospace,
+    monospace;
+  letter-spacing: 0.13em;
+}
+.eyebrow span {
+  color: #8d79cf;
+  margin: 0 0.3em;
+}
+.landing h1 {
+  margin: 0.28em 0 0.08em;
+  font-size: 2.05em;
+  font-weight: 900;
+  line-height: 1.12;
+  font-style: italic;
+  letter-spacing: -0.04em;
+}
+.landing p {
+  color: #cdcce8;
+  margin-bottom: 1.2em;
+}
+.landing .primary {
+  width: 100%;
+  font-size: 1.35em;
+  font-weight: 900;
+  min-height: max(46px, 5.4cqw);
+  margin-bottom: 0.65em;
+  background: linear-gradient(110deg, #ffe997, #ffbf52);
+  box-shadow:
+    inset 0 -3px #de8436,
+    0 5px 20px #ffb03124;
+}
+.routes button {
+  justify-content: center;
+  font-size: 1.06em;
+}
+.hangar button {
+  height: auto;
+  min-height: 4.8em;
+  padding: 1.2em;
+  font-size: 1.1em;
+}
+.victory {
+  border-color: var(--gold);
+  background: radial-gradient(ellipse at top, #40326a, #110e2ef7 70%);
+}
+.victory h1 {
+  color: var(--gold);
+}
+kbd {
+  display: inline-block;
+  color: var(--ink);
+  border-radius: 0.3em;
+  padding: 0.12em 0.45em;
+  background: var(--cyan);
+  box-shadow: 0 2px #428598;
+  font: bold 1em monospace;
+}
+body.touch #guide:not(:empty) {
+  left: 45%;
+  bottom: 1.5%;
+  width: max-content;
+  max-width: 32%;
+  white-space: normal;
+  display: flex;
+  align-items: center;
+  font-size: clamp(11px, 1.8cqw, 22px);
+}
+body.touch.auto #guide:not(:empty) {
+  left: 50%;
+  max-width: 42%;
+}
+@media (min-aspect-ratio: 4/5) and (max-aspect-ratio: 5/4) {
+  body.touch #guide:not(:empty) {
+    top: 23%;
+    bottom: auto;
+    left: 50%;
+    max-width: 72%;
+  }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  .console.landing {
+    padding: 2%;
+    margin-right: 3%;
+    width: 46%;
+  }
+  .landing h1 {
+    font-size: 1.75em;
+  }
+  .landing p {
+    margin-bottom: 0.6em;
+  }
+  .landing .primary {
+    font-size: 1.15em;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landing {
+    animation: launch 0.28s ease-out;
+  }
+  @keyframes launch {
+    from {
+      transform: translateY(6px);
+    }
+  }
+  .victory {
+    animation: arrive 0.35s ease-out;
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0.1;
+      transform: translateY(10px);
+    }
+  }
+  .victory strong {
+    animation: reward 0.6s ease-out;
+  }
+  @keyframes reward {
+    from {
+      transform: scale(1.3);
+      opacity: 0;
+    }
   }
 }

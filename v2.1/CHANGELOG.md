@@ -1,5 +1,19 @@
 # Ion Dash change log
 
+## 3.1.0
+
+- Extended all 30 zones with two new sections each. Added hills, dips, gaps, additional patrols and 18 vertical climbs in 17 zones.
+- Added a camera that follows elevation, a climbing guide and directional markings. Updated movement, patrols, projectile collisions and shadows to follow the terrain.
+- Added textured metal decks, rotating turbines, layered scenery, atmospheric lighting and shaded armor.
+- Updated both gameplay videos to include the new terrain and a staged Talon fight.
+
+## 3.0.0
+
+- Rebuilt Zones 1–5 with a protected first jump, alternate routes, moving platforms, timed laser gates, collapsing decks and a two-phase Talon fight.
+- Added Ion Overdrive, dash deflection, contextual guides, boss introductions, stronger weapon sounds and animated victory results.
+- Replaced the title grid with a mission launch panel and a Hangar. Removed custom fullscreen controls, automatic fullscreen and orientation locking.
+- Preserved the 25 later maps and existing permanent progression. On migration, redesigned zones retain flag numbers and loadouts with fresh patrols and pickups.
+
 ## 1.2.0 combat update
 
 - Enabled projectile-aware dodging and counterfire from the first zone. Added strafing, predictive aim, staggered opening attacks and faster projectiles.

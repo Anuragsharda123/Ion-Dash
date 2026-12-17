@@ -1,3 +1,37 @@
+# Ion Dash 3.1.0 verification
+
+- All 27 Node tests passed. Route tests covered every zone at base and maximum upgraded movement, all 60 checkpoint spawns, dash contact on slopes, a blocked dash into a wall, missed jumps and backtracking.
+- Horizontal distance across 30 zones grew from 161,160 to 250,111 world units. Zone 1 grew from 3,140 to 5,704. Zone 30 grew from 6,690 to 10,704. These measurements exclude vertical distance.
+- The Chrome suite passed, including keyboard climbing, touch emulation, equipment, saves, and a full Normal campaign with four retries. The seed 42 simulation completed all zones with zero retries on Easy, four on Normal and 13 on Hard.
+- The production HTML passed offline, iframe with a mock SDK, initialization failure and missing SDK checks. No live portal review, physical touch-device test or independent player study was performed.
+- The 41,864-byte [ZIP](release/Ion-Dash-v3.1.0.zip) contains one root entry named `index.html`. Its decompressed SHA-256 matches the tested 96,712-byte HTML. ZIP SHA-256 is `B84BF33576031382234B3D1D79DA27FBF1F1762AEA50353EE4A4A3875C7659CE`.
+- FFprobe verified a single silent H.264 stream of 540 frames at 30 fps in each 18-second video. [Landscape](Media/landscape.mp4) is 1920 × 1080 and 14,940,427 bytes. [Portrait](Media/portrait.mp4) is 1080 × 1620 and 14,642,677 bytes. Decoded and inspected 18 samples from each, including the cover and final frame. Captures use scripted play with staged loadouts and starting positions. The portrait crop follows the runner and omits the wide HUD.
+- See [climb](previews/v3.1-climb.png), [descent](previews/v3.1-descent.png) and [incline](previews/v3.1-incline.png) for representative frames. The two slope screenshots use a staged run with extra damage protection.
+
+# Ion Dash 3.0.0 verification
+
+The results below cover the production HTML and release ZIP built on December 17, 2026. Earlier test reports follow for reference.
+
+- All 23 Node tests passed. New cases cover the protected opening, platform motion and collapse, laser phases, projectile deflection, Overdrive, Talon's armor and migration of checkpoint numbers.
+- The Chrome browser suite verified the five changed maps, 25 unchanged map fixtures, ten weapons and 30 isolated boss victories. A separate Normal traversal completed all 30 zones with 11 retries using automatic fire, simulated movement, pit jumps, boss facing and earned upgrades.
+- With seed 42, the balance simulation finished all 30 zones on each difficulty with 0 retries on Easy, 10 on Normal and 18 on Hard. These are automated runs and do not establish player retention or perceived difficulty.
+- Browser checks covered the first jump at 821 × 462, Hangar navigation, purchases, checkpoints, saves, skip, reset and two-tab rewards. Touch emulation at 568 × 320, 844 × 390, 1024 × 768 and 390 × 844 verified multi-touch cancellation, guide clearance and Overdrive activation.
+- Production scenarios passed for offline play, a cross-origin iframe with a simulated SDK, initialization failure and unavailable SDK. The build check rejects custom fullscreen calls and controls.
+- The 37,521-byte archive has one root entry named `index.html` matching the 86,614-byte tested HTML by SHA-256. ZIP digest `B1CC4A9779BB0E6CB115EE9CFD3CD15EA839615EEE037A6C73C4286F55235925`.
+- [Title](previews/v3-title.png) and [first jump](previews/v3-first-jump.png) show the standalone build. The [Talon preview](previews/v3-talon.png) starts from a staged Zone 5 checkpoint.
+
+## Preview videos
+
+Both 3.0.0 previews passed FFprobe checks and FFmpeg decoding through frame 540. Each has one H.264 video stream, 18 seconds at 30 fps, no audio and a matching cover for the opening 0.3 seconds. The landscape export is 1920 × 1080 and 14,448,206 bytes. The portrait export is 1080 × 1620 and 13,912,446 bytes. Sampled the opening, each gameplay segment and the final frame of both exports to verify framing. The portrait camera follows the runner with the horizontal HUD omitted. The capture uses scripted inputs, preset gear and a staged Talon encounter.
+
+## Before submission
+
+Use the [CrazyGames preview](https://developer.crazygames.com/) to check real SDK delivery, audio and device rotation. Verify physical mobile controls and performance on lower-end devices. No live submission or human playtest was performed.
+
+For a first-time player check, let five players start unaided on fresh profiles. Record time to first jump, first death and first clear, whether they discover Overdrive and whether they choose to continue after Helios. Note where prompts or controls cause hesitation.
+
+---
+
 # Ion Dash 1.2.0 test report
 
 Run on Windows with Node 24.22.3, npm 11.19.1, Vite 7.3.8 and headless Chrome 159.0.8154.60 through Playwright Core. The tests used isolated profiles and synthetic saves. No personal browser save was opened or overwritten.

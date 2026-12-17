@@ -2,7 +2,8 @@ import { S, g } from '../core/State.js'
 import { biome, palettes } from '../config/Zones.js'
 import { surface, linear, radial, shape, ellipse, line, glow } from './Paint.js'
 const width = 720,
-  horizon = 286
+  horizon = 286,
+  depth = 408
 let current = -1,
   sky,
   layers,
@@ -124,9 +125,9 @@ function tower(ctx, h, y, w, layer, rand) {
   const slope = rand() < 0.66 ? top : 0
   const dark = linear(ctx, 0, 0, w, 0, base, '#090e27', base)
   ctx.fillStyle = dark
-  ctx.fillRect(0, y, w, 300 - y)
+  ctx.fillRect(0, y, w, depth - y)
   ctx.fillStyle = base
-  ctx.fillRect(side, y, w - side, 300 - y)
+  ctx.fillRect(side, y, w - side, depth - y)
   shape(ctx, base, side, y + 0.5, side, y - top, w, y - slope, w, y + 0.5)
   shape(ctx, dark, 0, y + 0.5, side, y - top, side, y + 0.5)
   if (rand() < 0.32) {
@@ -158,8 +159,8 @@ function tower(ctx, h, y, w, layer, rand) {
     line(ctx, w * 0.5, y + 28, w * 3, y + 35, 1, light)
   }
   ctx.fillStyle = '#ffffff15'
-  ctx.fillRect(w - 1.3, y - slope, 1.3, 300 - y)
-  for (let j = 0; j < 300 - y; j += 5) {
+  ctx.fillRect(w - 1.3, y - slope, 1.3, depth - y)
+  for (let j = 0; j < depth - y; j += 5) {
     if (j % 35 === 0) {
       ctx.fillStyle = '#00051855'
       ctx.fillRect(0, y + j, w, 2)
@@ -171,7 +172,7 @@ function tower(ctx, h, y, w, layer, rand) {
     }
   }
   if (layer > 0) {
-    line(ctx, side, y - top, side, 300, 1, '#0d142d')
+    line(ctx, side, y - top, side, depth, 1, '#0d142d')
     line(ctx, side + 1, y - top + 1, side + 1, y + rand() * 72, 1, light)
     glow(ctx, side + 1, y - top + 2, 5, 8, light, 0.7)
     if (rand() > 0.72) {
@@ -182,7 +183,7 @@ function tower(ctx, h, y, w, layer, rand) {
   }
 }
 function landscape(h, l) {
-  const ctx = surface(width, horizon),
+  const ctx = surface(width, depth),
     rand = sequence(h * 345 + l * 91 + 7),
     p = palettes[h],
     base = p[3 + l]
@@ -203,7 +204,7 @@ function landscape(h, l) {
       if (h === 1 || h === 6) {
         const bend = rng() * 32 - 16
         ctx.beginPath()
-        ctx.moveTo(0, 300)
+        ctx.moveTo(0, depth)
         ctx.bezierCurveTo(7, 245, bend, y + 36, bend, y)
         ctx.strokeStyle = base
         ctx.lineWidth = w * 0.19
@@ -227,7 +228,14 @@ function landscape(h, l) {
               for (let m = 0; m < 15; m++) {
                 const x = a + rng() * 25 - 12,
                   y = b + rng() * 8 - 7
-                ellipse(ctx, x, y, 1 + rng() * 2, 0.5 + rng() * 1.5, rng() < 0.5 ? base : '#9be66022')
+                ellipse(
+                  ctx,
+                  x,
+                  y,
+                  1 + rng() * 2,
+                  0.5 + rng() * 1.5,
+                  rng() < 0.5 ? base : '#9be66022',
+                )
               }
             }
             ctx.beginPath()
@@ -237,7 +245,14 @@ function landscape(h, l) {
             ctx.lineWidth = 1
             ctx.stroke()
           } else {
-            ellipse(ctx, u, v, w * 0.28, 9, linear(ctx, 0, v - 9, 0, v + 9, '#e49cf8', base, '#171839'))
+            ellipse(
+              ctx,
+              u,
+              v,
+              w * 0.28,
+              9,
+              linear(ctx, 0, v - 9, 0, v + 9, '#e49cf8', base, '#171839'),
+            )
             glow(ctx, u, v + 4, 13, 4, '#ff66ed', 0.7)
           }
           if (rng() > 0.7) glow(ctx, u, v, 5, 5, '#81fff1', 0.9)
@@ -245,12 +260,27 @@ function landscape(h, l) {
       } else if (snow || desert || h === 8) {
         const peak = y - (desert ? 4 : 25) - rng() * 25
         if (desert) {
-          shape(ctx, base, -129, 300, -48, peak + 41, -29, peak, 29, peak, 43, peak + 34, 136, 300)
+          shape(
+            ctx,
+            base,
+            -129,
+            depth,
+            -48,
+            peak + 41,
+            -29,
+            peak,
+            29,
+            peak,
+            43,
+            peak + 34,
+            136,
+            depth,
+          )
           shape(
             ctx,
             '#190f2b51',
             -129,
-            300,
+            depth,
             -48,
             peak + 41,
             -29,
@@ -260,10 +290,18 @@ function landscape(h, l) {
             -34,
             peak + 43,
             -64,
-            300,
+            depth,
           )
           for (let j = 0; j < 10; j++)
-            line(ctx, -28 - j * 2, peak + j * 5, 28 + j * 2, peak + j * 5, 1 + rng() * 3, '#190f2b38')
+            line(
+              ctx,
+              -28 - j * 2,
+              peak + j * 5,
+              28 + j * 2,
+              peak + j * 5,
+              1 + rng() * 3,
+              '#190f2b38',
+            )
           if (i % 3 === 0) tower(ctx, h, peak - 18, 13, l, rng)
         } else {
           // Adjacent strips share a ridge line. Vary the snowline and shade the eastern faces.
@@ -274,16 +312,27 @@ function landscape(h, l) {
             let height = peak,
               dx = 0,
               foot = 0,
-              depth = 16 + rng() * 20
+              snowDepth = 16 + rng() * 20
             for (let step = 1; step <= 82; step++) {
               const x = side * step * 2
               const y = peak + step * 2 * angle + Math.sin(step * 0.31) * 2 + rng() * 4
-              const baseX = x + (300 - y) * tilt + (rng() - 0.5) * 24
+              const baseX = x + (depth - y) * tilt + (rng() - 0.5) * 24
               const shade = side === -1 ? '#0a153b' : '#f1f4ff'
-              shape(ctx, base, dx, height, x, y, baseX, 301, foot, 301)
-              shape(ctx, shade + (side === -1 ? '52' : '12'), dx, height, x, y, baseX, 301, foot, 301)
-              if (rng() < 0.6) shape(ctx, shade + '14', dx, height, x, y, baseX, 301)
-              const drift = depth * (1.1 + rng()) - (y - peak) * 0.84
+              shape(ctx, base, dx, height, x, y, baseX, depth, foot, depth)
+              shape(
+                ctx,
+                shade + (side === -1 ? '52' : '12'),
+                dx,
+                height,
+                x,
+                y,
+                baseX,
+                depth,
+                foot,
+                depth,
+              )
+              if (rng() < 0.6) shape(ctx, shade + '14', dx, height, x, y, baseX, depth)
+              const drift = snowDepth * (1.1 + rng()) - (y - peak) * 0.84
               if (drift > 0)
                 shape(
                   ctx,
@@ -319,14 +368,14 @@ function landscape(h, l) {
     p[1] + ['70', '35', '08'][l],
     p[2] + ['ac', '6c', '19'][l],
   )
-  ctx.fillRect(0, 0, width, 286)
+  ctx.fillRect(0, 0, width, depth)
   ctx.globalCompositeOperation = 'source-over'
   if (l < 2) {
     ctx.fillStyle = linear(ctx, 0, 90 + l * 50, 0, 286, p[2] + '00', p[2] + '26', p[2] + '68')
-    ctx.fillRect(0, 0, width, horizon)
+    ctx.fillRect(0, 0, width, depth)
   } else {
     ctx.fillStyle = linear(ctx, 0, 110, 0, 286, '#0f103200', '#0e153137', '#0b0f2a8a')
-    ctx.fillRect(0, 0, width, horizon)
+    ctx.fillRect(0, 0, width, depth)
   }
   return ctx.canvas
 }
@@ -359,12 +408,39 @@ export function environment() {
     platform ??= metalDeck(140, true)
     current = h
   }
-  g.drawImage(sky, 0, 0, 640, horizon)
+  const elevation = S.mode === 'title' ? 0 : S.camY
+  const dy = Math.max(-40, Math.min(68, -elevation * 0.14))
+  g.fillStyle = linear(g, 0, 156, 0, 360, palettes[h][2], palettes[h][4], '#111c31')
+  g.fillRect(0, 0, 640, 360)
+  g.drawImage(sky, 0, dy * 0.15 - 8, 640, horizon + 42)
+  g.fillStyle = linear(g, 0, 258, 0, 322, palettes[h][4] + '00', palettes[h][4])
+  g.fillRect(0, 258, 640, 105)
+  // Diffuse horizon haze and shafts of warm backlight between skyline layers.
+  if (h !== 7 && h !== 8) {
+    for (const x of [292, 363, 428, 499]) {
+      shape(
+        g,
+        linear(g, 0, 104, 0, 310, '#fff0c300', '#fff0c31b', '#fff0c300'),
+        446 + (x - 410) * 0.4,
+        112,
+        465 + (x - 410) * 0.4,
+        112,
+        x + 36,
+        310,
+        x - 54,
+        310,
+      )
+    }
+  }
   for (let l = 0; l < 3; l++) {
     const x = -((S.cam * [0.065, 0.17, 0.38][l]) % width)
-    g.drawImage(layers[l], x, 0, width, horizon)
-    if (x + width < 640) g.drawImage(layers[l], x + width, 0, width, horizon)
+    const offset = dy * (0.38 + l * 0.31)
+    g.drawImage(layers[l], x, offset, width, depth)
+    if (x + width < 640) g.drawImage(layers[l], x + width, offset, width, depth)
+    if (!l) glow(g, 440, 200 + offset, 256, 99, palettes[h][2], 0.18)
   }
+  g.fillStyle = linear(g, 0, 238 + dy, 0, 385 + dy, '#080e2200', '#080e2254', '#080e22e0')
+  g.fillRect(0, 220, 640, 140)
   if (h === 0) {
     for (let i = 0; i < 5; i++) {
       const x = ((S.t * (0.24 + i * 0.044) + i * 137) % 800) - 85,
@@ -380,8 +456,16 @@ export function environment() {
     else if (h === 3) ellipse(g, x, y, 1, 1, '#eeffffba')
     else if (h !== 0) glow(g, x, 285 - y, 2, 3, h === 1 ? '#96fff5' : '#ffb55a')
   }
-  for (let x = -S.cam % 96; x < 640; x += 96) g.drawImage(deck, x, 286, 96, 75)
+  if (S.mode === 'title')
+    for (let x = -S.cam % 96; x < 640; x += 96) g.drawImage(deck, x, 286, 96, 75)
 }
-export function ledge(x, y) {
-  if (x + 140 > S.cam && x < S.cam + 640) g.drawImage(platform, x, y, 140, 19)
+export function ledge(x, y, w = 140) {
+  if (x + w > S.cam && x < S.cam + 640) {
+    glow(g, x + w / 2, y + 13, w * 0.68, 17, '#091228', 0.58)
+    g.drawImage(platform, x, y, w, 19)
+    if (w === 102) {
+      line(g, x + 8, y + 5, x + w - 8, y + 5, 3, '#68ffeb')
+      glow(g, x + w / 2, y + 5, w * 0.6, 10, '#68ffeb', 0.47)
+    }
+  }
 }

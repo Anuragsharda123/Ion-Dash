@@ -1,6 +1,7 @@
 // Standalone Node simulation. Run outside the browser and the unit test process.
 // Walk right, jump over pits, spend earned upgrades and face the boss without dodging.
 import assert from 'node:assert/strict'
+import { navigate } from './route.js'
 globalThis.document = { querySelector: () => ({ getContext() {} }) }
 globalThis.window = { addEventListener() {} }
 globalThis.matchMedia = () => ({ matches: false })
@@ -31,11 +32,7 @@ for (const rank of [1, 0, 2]) {
       K.d = true
       for (let i = 0; i < 5000 && S.mode === 'run'; i++) {
         const p = S.p
-        if (p.ground && S.pits.some(([x]) => x - p.x >= 2 && x - p.x < 12)) p.buffer = 7
-        if (p.x > S.end - 350) {
-          K.d = false
-          p.face = S.en.at(-1).x > p.x ? 1 : -1
-        }
+        navigate(S, K)
         const hp = p.h + p.armor
         tick()
         if (!retry) {
@@ -56,7 +53,8 @@ for (const rank of [1, 0, 2]) {
         losses++
         continue
       }
-      if (S.mode === 'run') throw Error('timeout ' + n)
+      if (S.mode === 'run')
+        throw Error('timeout ' + n + ' ' + JSON.stringify([S.p, S.walls, S.cam]))
       break
     }
     firstPass.push(retry)

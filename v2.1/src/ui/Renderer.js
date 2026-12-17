@@ -1,3 +1,8 @@
+import { terrain } from './Terrain.js'
+import { groundAt } from '../core/Terrain.js'
+import { lessons } from '../systems/Storage.js'
+import { duration } from '../systems/Overdrive.js'
+import { missions } from '../config/Missions.js'
 import { glow, linear, line } from './Paint.js'
 import { environment, ledge } from './Scenery.js'
 import { robot, shadow } from './Robots.js'
@@ -6,7 +11,7 @@ import { required } from '../systems/Progression.js'
 import { weapons } from '../systems/Inventory.js'
 const paths = new Map()
 import { S, c, g, K, ink, ice, pink, gold, white, sin, profile } from '../core/State.js'
-import { bosses, colors, worlds, biome } from '../config/Zones.js'
+import { bosses, colors, worlds, biome, guns } from '../config/Zones.js'
 
 function rect(x, y, w, h, f) {
   g.fillStyle = f
@@ -44,7 +49,11 @@ function runner(x, y, z, d, walk, ctx = g) {
     recoil = live ? S.p.kick || 0 : 0
   g.save()
   g.translate(x, y)
+  if (live && !air && S.p.grade) g.rotate(Math.atan(S.p.grade) * 0.65)
   g.scale(size * d, size)
+  const enamel = linear(g, -21, -93, 16, -58, '#e2ffff', paint, paint, '#093660')
+  const ceramic = linear(g, -18, -88, 8, -53, '#ffffff', '#f4fbff', '#b8cbdd', '#57738e')
+  const visor = linear(g, 0, -82, 0, -56, '#365c7c', '#112342', '#030914', '#102d43')
   g.lineJoin = 'round'
   g.lineCap = 'round'
   function path(s, f, w = 3) {
@@ -53,7 +62,7 @@ function runner(x, y, z, d, walk, ctx = g) {
       shape = new Path2D(s)
       if (s.length < 180) paths.set(s, shape)
     }
-    g.fillStyle = f
+    g.fillStyle = f === light ? ceramic : f === paint ? enamel : f
     g.fill(shape)
     if (w) {
       g.strokeStyle = dark
@@ -90,7 +99,8 @@ function runner(x, y, z, d, walk, ctx = g) {
       lift = Math.max(0, Math.cos(theta))
     let foot = air ? (near ? -18 : 14) : side * 12 * (1 - run) + run * (19 * swing - 4)
     let fy = air ? (near ? -16 : -7) : -6 - lift * run * 14
-    let knee = foot * 0.55 + Math.sqrt(Math.max(0, 17 ** 2 - ((fy - hip) ** 2 + foot ** 2) / 4)) * 0.82
+    let knee =
+      foot * 0.55 + Math.sqrt(Math.max(0, 17 ** 2 - ((fy - hip) ** 2 + foot ** 2) / 4)) * 0.82
     let ky = (hip + fy) / 2 - foot * 0.22
     bar(0, hip, knee, ky, 13, dark)
     bar(0, hip, knee, ky, 7, near ? paint : '#354773')
@@ -165,15 +175,19 @@ function runner(x, y, z, d, walk, ctx = g) {
   path('M-20 -62 C-31 -97 12 -105 23 -81 Q30 -65 15 -54 L-11 -54Z', light)
   path('M-19 -80 Q-11 -60 20 -64 L14 -54 -13 -55Z', steel, 0)
   path('M-10 -92 Q4 -98 14 -79 L3 -79 Q-1 -90 -10 -92Z', paint, 1.6)
-  path('M-9 -80 Q8 -75 24 -80 Q29 -58 13 -57 L-4 -59Z', dark, 2)
+  path('M-9 -80 Q8 -75 24 -80 Q29 -58 13 -57 L-4 -59Z', visor, 2)
   path('M-4 -77 L21 -77 16 -73 -3 -71Z', '#294669', 0)
   for (let i of [4, 17]) {
     let blink = S.t % 212 > 205 ? 1 : 5
     oval(i, -68, 4.8, blink + 1, '#01758e')
+    glow(g, i, -68, 9, 12, '#00eaff', 0.52)
     oval(i, -68, 2.65, blink, aqua)
+    oval(i - 0.7, -68 - blink * 0.4, 1.25, blink * 0.32, '#f2ffff')
   }
   path('M-15 -66 L-31 -87 -19 -83 -11 -73Z', light, 2)
-  oval(-14, -69, 9, 11, steel, 2.7)
+  path('M-17 -85 Q-5 -99 9 -89 Q-6 -94 -17 -81Z', '#ffffffca', 0)
+  path('M-5 -77 L7 -76 2 -70 -3 -71Z', '#c7f0ff48', 0)
+  oval(-14, -69, 9, 11, ceramic, 2.7)
   oval(-14, -69, 6, 8, dark)
   oval(-14, -69, 3, 5, paint)
   if (skin) {
@@ -227,6 +241,86 @@ function resolution() {
 }
 resolution()
 addEventListener('resize', resolution)
+function obstacles() {
+  if (S.stage === 1 && S.p.x < 384 && profile.tutorial.length < lessons.length) {
+    // A dotted jump arc above the training gap.
+    for (let i = 0; i <= 14; i++) {
+      const f = i / 14,
+        x = 278 + 143 * f,
+        y = 257 - 101 * 4 * f * (1 - f)
+      disc(x, y, 3.4, ink)
+      disc(x, y, 2.2, Math.floor(S.t / 4) % 15 === i ? gold : ice)
+    }
+    poly(ice, 425, 268, 409, 255, 431, 247)
+  }
+  for (const a of S.platforms) {
+    const [x, y] = a.deck
+    if (x + 140 < S.cam || x > S.cam + 640 || y > 350) continue
+    if (a.kind === 'slide') {
+      line(g, x + 6, y + 6, x + 134, y + 6, 4, ice)
+      for (const d of [-1, 1]) {
+        const u = x + 70 + d * (28 + 4 * sin(S.t * 0.1))
+        glow(g, u, y + 15, 24, 10, ice, 0.55)
+        poly(ice, u, y + 18, u - 9 * d, y + 13, u - 9 * d, y + 23)
+      }
+    } else {
+      const color = a.timer ? pink : gold
+      rect(x + 4, y + 3, 132, 10, ink)
+      for (let i = 0; i < 13; i++)
+        poly(
+          color,
+          x + 5 + i * 10,
+          y + 12,
+          x + 10 + i * 10,
+          y + 4,
+          x + 15 + i * 10,
+          y + 4,
+          x + 10 + i * 10,
+          y + 12,
+        )
+      if (a.timer) rect(x, y - 2, 140 * Math.max(0, 1 - a.timer / 38), 3, pink)
+    }
+  }
+  for (const { x, phase } of S.beams) {
+    if (x < S.cam - 30 || x > S.cam + 670) continue
+    const active = phase >= 90
+    const color = active ? pink : phase > 62 ? gold : ice
+    if (active) {
+      glow(g, x, 190, 24, 126, pink, 0.85)
+      line(g, x, 102, x, 286, 7 + sin(S.t * 0.45), pink)
+      line(g, x, 102, x, 286, 2, white)
+    } else {
+      for (let y = 108; y < 284; y += 12) rect(x - 1, y, 2, 4, color)
+    }
+    for (const y of [100, 285]) {
+      rect(x - 14, y - 7, 28, 14, ink)
+      rect(x - 10, y - 3, 20, 6, color)
+      glow(g, x, y, 24, 14, color, 0.7)
+    }
+    meter(x - 16, 86, 32, 4, 1 - (phase % 90) / 90, color)
+  }
+}
+function aura(p) {
+  glow(g, p.x, p.y - 21, 51, 49, gold, 0.7)
+  for (let i = 0; i < 8; i++) {
+    const f = (i / 8 + S.t / 26) % 1,
+      x = p.x - p.face * (10 + f * 52)
+    const y = p.y - 22 + sin(S.t * 0.14 + i * 5) * 21
+    line(g, x, y, x - p.face * 12, y, 2 * (1 - f), gold)
+  }
+  g.save()
+  g.translate(p.x, p.y - 21)
+  g.rotate(S.t * 0.065)
+  for (let i = 0; i < 3; i++) {
+    g.rotate((2 * Math.PI) / 3)
+    g.beginPath()
+    g.arc(0, 0, 31, 0, 1.05)
+    g.strokeStyle = gold
+    g.lineWidth = 2.5
+    g.stroke()
+  }
+  g.restore()
+}
 function draw() {
   environment()
   if (S.mode === 'title') {
@@ -258,16 +352,30 @@ function draw() {
     )
   } else {
     g.save()
-    g.translate(-S.cam, S.shake && S.mode === 'run' ? Math.round(sin(S.clock * 4) * S.shake * 0.4) : 0)
-    for (const [x, y] of S.ledges) ledge(x, y)
+    g.translate(
+      -S.cam,
+      S.shake && S.mode === 'run' ? Math.round(sin(S.clock * 4) * S.shake * 0.4) : 0,
+    )
+    g.translate(0, -S.camY)
+    terrain()
+    for (const [x, y, width] of S.ledges) ledge(x, y, width)
     for (let [x, w] of S.pits) {
-      rect(x, 286, w, 74, '#05051a')
+      if (x + w + 8 < S.cam || x - 8 > S.cam + 640) continue
+      g.save()
+      g.translate(0, groundAt(S, x) - 286)
+      rect(x, 286, w, 450, linear(g, x, 286, x, 360, '#35102e', '#0a0920', '#05051a'))
+      for (let j = 0; j < 5; j++) {
+        const y = 286 + ((S.t * 0.62 + j * 15) % 75)
+        for (const edge of [x, x + w - 5]) rect(edge, y, 5, 6, '#922445')
+      }
       for (let i of [x - 8, x + w]) {
         rect(i, 286, 8, 38, pink)
         rect(i, 286, 8, 8, gold)
       }
       label('▼', x + w / 2, 314, 17, pink, 'center')
+      g.restore()
     }
+    obstacles()
     for (const [i, x] of S.checkpoints.entries()) {
       rect(x, 235, 3, 51, white)
       poly(i < S.run.checkpoint ? ice : gold, x, 235, x + 22, 242, x, 251)
@@ -313,6 +421,12 @@ function draw() {
           label('$', a.x, y + 6, 17, white, 'center')
           continue
         }
+        if (S.stage <= 5 && guns[a.id] && a.id !== '+' && a.id !== 'A' && y < 245) {
+          const name = guns[a.id]
+          const width = name.length * 6.4 + 10
+          rect(a.x - width / 2, y - 35, width, 15, ink)
+          label(name, a.x, y - 24, 10, f, 'center')
+        }
         if (a.id === 'H') heart(a.x - 10, y - 9, 3)
         else if (a.id === 'A') {
           for (let i = 0; i < 5; i++) rect(a.x - 11 + i * 2, y - 7 + i * 3, 22 - i * 4, 3, gold)
@@ -328,11 +442,30 @@ function draw() {
       g.fill()
       g.stroke()
     }
+    if (S.p.drive) aura(S.p)
+    const floor = groundAt(S, S.p.x)
+    if (!S.pits.some(([x, w]) => S.p.x > x && S.p.x < x + w) && floor - S.p.y < 78) {
+      glow(g, S.p.x, floor + 1, 43, 10, S.p.drive ? gold : ice, 0.34 * (1 - (floor - S.p.y) / 78))
+    }
     shadow(S.p.x, S.p.y, 17)
     runner(S.p.x, S.p.y, 3, S.p.face, S.p.v || K.d || K.a || K.arrowright || K.arrowleft)
     for (let e of S.en) {
       if (e.x < S.cam - 100 || e.x > S.cam + 730) continue
       robot(e)
+      if (e.armor > 0) {
+        g.save()
+        g.translate(e.x, e.y)
+        g.rotate(S.t * 0.023)
+        g.strokeStyle = e.flash > 0 ? white : gold
+        g.lineWidth = 4
+        for (let i = 0; i < 6; i++) {
+          g.rotate(Math.PI / 3)
+          g.beginPath()
+          g.arc(0, 0, 56, 0, 0.87)
+          g.stroke()
+        }
+        g.restore()
+      }
       if (e.warn) {
         g.save()
         g.translate(e.tx, e.ty)
@@ -373,7 +506,25 @@ function hud() {
   label(profile.coins + ' C', 138, 36, 13, gold)
   if (p.rapid && p.gun !== 'L') label('R', 238, 36, 13, ice)
   label('ZONE ' + S.stage, 280, 17, 13, white)
-  label(String(S.score).padStart(6, '0'), 280, 36, 13, gold)
+  rect(6, 51, 77, 22, ink)
+  label(String(S.score).padStart(6, '0'), 44, 67, 14, white, 'center')
+  const ready = p.energy === 100
+  const accent = ready || p.drive ? gold : '#c89bff'
+  if (ready) glow(g, 312, 31, 50, 16, gold, 0.32)
+  label(
+    p.drive
+      ? 'ION ' + (p.drive / 60).toFixed(1)
+      : ready
+        ? S.touch
+          ? '▶ READY'
+          : 'READY [E]'
+        : 'ION ' + p.energy + '%',
+    277,
+    32,
+    12,
+    accent,
+  )
+  meter(277, 36, 69, 4, p.drive ? p.drive / duration : p.energy / 100, accent)
   label('DASH ' + (p.cooldown ? (p.cooldown / 60).toFixed(1) : 'OK'), 356, 17, 13, ice)
   meter(356, 25, 67, 7, 1 - p.cooldown / s.cooldown, ice)
   label(p.airReady ? 'AIR ✓' : 'AIR ×', 441, 17, 13, p.airReady ? ice : '#a799c2')
@@ -388,9 +539,23 @@ function hud() {
   rect(604, 14, 5, 16, ice)
   rect(0, 44, (640 * p.x) / S.end, 2, ice)
   if (S.cam > S.end - 835) {
-    rect(169, 50, 302, 29, ink)
-    label(bosses[S.stage - 1].toUpperCase(), 320, 66, 14, gold, 'center')
-    meter(177, 70, 286, 5, (S.en.find((e) => e.boss)?.h || 0) / S.maxHP, pink)
+    const boss = S.en.find((e) => e.boss)
+    const armored = boss?.armor > 0
+    const name = bosses[S.stage - 1].toUpperCase()
+    const subtitle = armored ? '  /  ARMOR' : boss?.exposed ? '  /  CORE EXPOSED' : ''
+    const intro = S.intro ? Math.min(1, (90 - S.intro) / 16, S.intro / 16) : 0
+    const width = 302 + 60 * intro
+    rect(320 - width / 2, 50, width, 30, ink)
+    rect(320 - width / 2, 50, 3, 30, gold)
+    label((S.intro ? 'BOSS  /  ' : '') + name + subtitle, 320, 66, 14, gold, 'center')
+    meter(
+      177,
+      70,
+      286,
+      5,
+      armored ? boss.armor / missions[S.stage].armor : (boss?.h || 0) / S.maxHP,
+      armored ? gold : pink,
+    )
   } else if (p.message > 0) {
     rect(172, 51, 296, 23, ink)
     label(S.notice, 320, 67, 14, white, 'center')

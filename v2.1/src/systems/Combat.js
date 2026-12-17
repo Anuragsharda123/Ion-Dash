@@ -1,5 +1,6 @@
+import { registerHit } from './Overdrive.js'
 import { S, profile, sin, gold } from '../core/State.js'
-import { tone } from '../core/Audio.js'
+import { tone, report } from '../core/Audio.js'
 import { learn } from './Save.js'
 import { weaponStats } from './Inventory.js'
 import { intersects } from '../core/Physics.js'
@@ -10,13 +11,31 @@ function hit(e, shot, defeat, burst, scale = 1) {
   e.flash = 4
   if (shot.id === 'C') e.slow = 90
   burst(e.x, e.y, shot.color, 5)
-  e.h = Math.max(0, e.h - shot.damage * scale * (Math.random() < shot.crit ? 2 : 1))
+  registerHit(S.p, S.clock)
+  let damage = shot.damage * scale * (Math.random() < shot.crit ? 2 : 1)
+  if (e.armor > 0) {
+    const absorbed = Math.min(e.armor, damage)
+    e.armor -= absorbed
+    damage -= absorbed
+    if (!e.armor) {
+      e.exposed = true
+      e.cd = 50
+      burst(e.x, e.y, gold, 36)
+      tone(95, 0.35)
+    }
+  }
+  e.h = Math.max(0, e.h - damage)
   if (e.h < 0.00001) defeat(e)
 }
 export function fire(defeat, burst) {
   const p = S.p,
     id = p.gun,
     w = weaponStats(profile, id, undefined, S.stats)
+  if (p.drive) {
+    w.damage *= 1.65
+    w.color = '#ffdc62'
+    w.rate *= 1.25
+  }
   const rapid = p.rapid && id !== 'L'
   let target = null,
     nearest = Math.min(540, w.range),
@@ -36,7 +55,7 @@ export function fire(defeat, burst) {
   p.fireAngle = angle
   p.kick = 1
   p.cd = Math.max(-0.999, p.cd) + (60 / w.rate) * (rapid ? 0.62 : 1)
-  tone(w.hz, id === 'Q' ? 0.24 : 0.08)
+  report(w.hz, id === 'Q' || !!p.drive)
   if (id === 'E') {
     effect(id, p.x, p.y - 20, p.face, 0)
     for (const e of S.en)
@@ -74,7 +93,13 @@ export function impact(b, ox, oy, defeat, burst) {
     if (
       !e.h ||
       b.hit.has(e) ||
-      !intersects(ox - (e.oldX ?? e.x), oy - (e.oldY ?? e.y), b.x - e.x, b.y - e.y, e.boss ? 49 : 20)
+      !intersects(
+        ox - (e.oldX ?? e.x),
+        oy - (e.oldY ?? e.y),
+        b.x - e.x,
+        b.y - e.y,
+        e.boss ? 49 : 20,
+      )
     )
       continue
     b.hit.add(e)

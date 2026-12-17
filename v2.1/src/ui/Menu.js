@@ -1,13 +1,7 @@
+import { climbAt } from '../core/Terrain.js'
 import { profile as p, S } from '../core/State.js'
-import {
-  clear,
-  wake,
-  leaveView,
-  mobileStart,
-  toggleFull,
-  isFull,
-  fullscreenError,
-} from '../core/Input.js'
+import { clear, wake } from '../core/Input.js'
+import { missions } from '../config/Missions.js'
 import { start, rescue } from '../core/Engine.js'
 import { tone } from '../core/Audio.js'
 import { sync } from '../integrations/CrazyGamesSDK.js'
@@ -38,7 +32,17 @@ const menu = document.querySelector('#menu'),
   guide = document.querySelector('#guide'),
   toast = document.querySelector('output'),
   warning = document.querySelector('#warning')
-const touch = () => matchMedia('(any-pointer:coarse)').matches || navigator.maxTouchPoints > 0
+let touchInput = matchMedia('(pointer:coarse)').matches
+const touch = () => touchInput
+window.addEventListener(
+  'pointerdown',
+  (event) => {
+    if (S.mode !== 'title') return
+    if (event.pointerType === 'touch') touchInput = true
+    else if (event.pointerType === 'mouse') touchInput = false
+  },
+  true,
+)
 const pages = {
   zones: 'Zone select',
   character: 'Character',
@@ -61,7 +65,6 @@ const icons = {
   weekly: 'M3 5h18v16H3zM3 10h18M8 2v5M16 2v5M8 15l3 3 5-5',
   login: 'M2 8h20v5H2zM4 13v8h16v-8M12 8v13M12 8Q3 8 6 3q4-3 6 5Q21 8 18 3q-4-3-6 5',
   settings: 'M3 6h4m4 0h10M7 4h4v4H7zM3 12h11m4 0h3M14 10h4v4h-4zM3 18h6m4 0h8M9 16h4v4H9z',
-  full: 'M3 9V3h6M15 3h6v6M3 15v6h6M15 21h6v-6',
 }
 const icon = (id) => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[id]}"/></svg>`
 const btn = (id, text, disabled = false, cls = '') =>
@@ -70,9 +73,12 @@ const bar = (n, max) => `<progress value="${Math.min(n, max)}" max="${max}"></pr
 const coins = (n) => n + ' C'
 const on = (v) => (v ? 'ON' : 'OFF')
 const fmt = (n) => +n.toFixed(2)
-const title = () => `<b>LV ${p.level}</b><span>${p.points} SP</span><strong>${coins(p.coins)}</strong>`
+const title = () =>
+  `<b>LV ${p.level}</b><span>${p.points} SP</span><strong>${coins(p.coins)}</strong>`
 const xp = () =>
-  p.level === 100 ? 'MAX LEVEL' : `${p.xp} / ${required(p.level)} XP ${bar(p.xp, required(p.level))}`
+  p.level === 100
+    ? 'MAX LEVEL'
+    : `${p.xp} / ${required(p.level)} XP ${bar(p.xp, required(p.level))}`
 const dailyButton = () =>
   btn('t', `Daily zone ${daily()} · ${p.daily >= today() ? 'Complete' : '+30 C'}`)
 let page = '',
@@ -81,16 +87,29 @@ let page = '',
   lastHint = '',
   nextToast = 0
 function home() {
-  return `<div class="console"><header>${title()}</header>
- <div class="launch">${btn('play', `<small>${p.runs[S.choice]?.checkpoint ? 'Z ' + S.choice + ' · CHECKPOINT ' + p.runs[S.choice].checkpoint : 'ZONE ' + String(S.choice).padStart(2, '0')}</small>▶ Continue campaign`, false, 'primary')}
- ${btn('zones', icon('zones') + 'Zones')}</div>
- <div class="tiles">${Object.keys(pages)
-   .slice(1)
-   .map((id) =>
-     btn(id, icon(id) + pages[id] + (id === 'login' && p.claimedDay < utcDay() ? '<i></i>' : '')),
-   )
-   .join('')}</div>
- <footer>${btn('sound', S.mute ? 'Sound off' : 'Sound on')}${btn('full', icon('full') + (isFull() ? 'Exit' : 'Fullscreen'))}</footer></div>`
+  const zone = S.choice
+  const run = p.runs[zone]
+  const name = missions[zone]?.name || worlds[Math.floor((zone - 1) / 3)]
+  const caption = run?.checkpoint
+    ? 'Resume at flag ' + run.checkpoint
+    : run || p.wins.includes(zone)
+      ? 'Continue'
+      : 'Start mission'
+  return `<div class="console landing">
+  <div class="eyebrow">CAMPAIGN <span>/</span> ${String(zone).padStart(2, '0')} of 30</div>
+  <h1>${name}</h1>
+  <p>Reach the arena and defeat ${bosses[zone - 1]}.</p>
+  ${btn('play', '▶　' + caption, false, 'primary')}
+  <div class="tiles routes">${btn('zones', icon('zones') + 'Zones')}${btn('hub', icon('inventory') + 'Hangar')}</div>
+  <footer>${btn('sound', S.mute ? 'Sound off' : 'Sound on')}${btn('settings', icon('settings') + 'Settings')}</footer></div>`
+}
+function hub() {
+  return `<div class="tiles hangar">${Object.keys(pages)
+    .slice(1, -1)
+    .map((id) =>
+      btn(id, icon(id) + pages[id] + (id === 'login' && p.claimedDay < utcDay() ? '<i></i>' : '')),
+    )
+    .join('')}</div>`
 }
 function zones() {
   return `<div class="row">${dailyButton()}<span>${p.wins.length} / 30 cleared</span></div><div class="grid">${worlds
@@ -102,7 +121,13 @@ function zones() {
             return btn(
               'zone-' + n,
               n +
-                (p.wins.includes(n) ? ' ✓' : n > S.unlocked ? ' ×' : p.runs[n]?.checkpoint ? ' ⚑' : ''),
+                (p.wins.includes(n)
+                  ? ' ✓'
+                  : n > S.unlocked
+                    ? ' ×'
+                    : p.runs[n]?.checkpoint
+                      ? ' ⚑'
+                      : ''),
               n > S.unlocked,
               n === S.choice ? 'primary' : '',
             )
@@ -188,25 +213,27 @@ function settings() {
   return `<div class="grid"><article>${kit ? '<h2>Repair +3 HP</h2>' : preview()}
  ${btn('s', (skins[n] || 'Repair kit') + ' ▸')}${btn('b', owned ? (kit ? 'Installed' : n === p.skin ? 'Equipped' : 'Equip') : 'Buy · ' + coins(cost), owned ? kit || n === p.skin : p.coins < cost)}</article>
  <article>${btn('d', 'Difficulty · ' + ['Easy', 'Normal', 'Hard'][p.rank])}${btn('a', 'Auto fire · ' + on(p.auto))}${btn('m', 'Music · ' + on(p.music))}${btn('sound', 'Sound · ' + on(!S.mute))}</article>
- <article>${btn('size', 'Touch size · ' + Math.round(p.size * 100) + '%')}${btn('opacity', 'Opacity · ' + Math.round(p.opacity * 100) + '%')}${btn('tutorial', 'Replay tutorial')}${btn('reset', 'Reset progress', false, 'danger')}</article></div>
+ <article>${btn('size', 'Touch size · ' + Math.round(p.size * 100) + '%')}${btn('opacity', 'Opacity · ' + Math.round(p.opacity * 100) + '%')}${btn('tutorial', 'Restart Zone 1 tutorial')}${btn('reset', 'Reset progress', false, 'danger')}</article></div>
  <p>Local top 3　${p.records.join('　') || '—'}　·　Best ${S.best}</p>
  <p>Medals　${[1, 10, 20, 30].map((n, i) => (p.wins.length >= n ? ['Rookie', 'Ace', 'Elite', 'Legend'][i] : n + ' wins')).join(' / ')}</p>
- <p>A/D or arrows move · Space/W/↑ jump twice · J/X fire · Left Shift dash · G restore equipment · P pause · M sound · F fullscreen</p>${dailyButton()}`
+ <p>Chain hits, destroy robots and dash through shots to charge Overdrive. Press E or tap READY for five seconds of extra speed and firepower.</p><p>A/D or arrows move · Space/W/↑ jump twice · J/X fire · Left Shift dash · G restore equipment · P pause · M sound · E Overdrive</p>${dailyButton()}`
 }
 function result() {
   const lost = S.mode === 'lost',
     pause = S.mode === 'pause',
     final = S.mode === 'won'
-  return `<div class="summary"><small>ZONE ${S.stage}　/　${worlds[Math.floor((S.stage - 1) / 3)]}</small>
+  return `<div class="summary ${pause || lost ? '' : 'victory'}"><small>ZONE ${S.stage}　/　${worlds[Math.floor((S.stage - 1) / 3)]}</small>
  <h1>${pause ? 'Paused' : lost ? 'Mission failed' : final ? 'Campaign complete' : bosses[S.stage - 1] + ' defeated'}</h1>
  <p>Score ${S.score}　 Best ${S.best}　 Kills ${S.run.kills.length}</p><strong>+${S.run.xp} XP　 +${S.run.coins} coins</strong>
+ ${!pause && !lost && p.points ? '<p>' + p.points + ' SP available · Hangar → Character</p>' : ''}
  <div class="row">${btn('play', pause ? 'Resume' : lost ? (S.run.checkpoint ? 'Retry checkpoint ' + S.run.checkpoint : 'Retry zone') : final ? 'Main menu' : 'Next zone', false, 'primary')}
  ${pause || lost ? btn('restart', 'Restart zone') : btn('zones', 'Zone select')}</div>
  ${lost && !S.revived ? btn('r', 'Revive here · ' + rewards.revive + ' C', p.coins < rewards.revive) : ''}
- ${pause ? `<div class="row">${btn('a', 'Auto fire ' + on(p.auto))}${btn('sound', 'Sound ' + on(!S.mute))}${btn('full', isFull() ? 'Exit full' : 'Fullscreen')}</div>` : ''}
+ ${pause ? `<div class="row">${btn('a', 'Auto fire ' + on(p.auto))}${btn('sound', 'Sound ' + on(!S.mute))}</div>` : ''}
  ${!final ? btn('q', 'Main menu [Q]') : ''}</div>`
 }
 const panels = {
+  hub,
   zones,
   character,
   settings,
@@ -221,14 +248,15 @@ function render(keep = false) {
   const scroll = keep ? menu.scrollTop : 0
   previous = S.mode
   S.redraw = false
-  menu.className = S.mode === 'run' ? 'hidden' : S.mode !== 'title' ? 'overlay' : page ? 'panel' : 'home'
+  menu.className =
+    S.mode === 'run' ? 'hidden' : S.mode !== 'title' ? 'overlay' : page ? 'panel' : 'home'
   if (S.mode === 'run') menu.innerHTML = ''
   else if (S.mode !== 'title') menu.innerHTML = result()
   else if (page === 'reset')
     menu.innerHTML = `<div class="summary"><h2>Erase all progress?</h2><p>This removes zones, records, purchases and rewards. Your settings stay.</p>${btn('settings', 'Cancel')}${btn('confirm', 'Erase progress permanently', false, 'danger')}</div>`
   else
     menu.innerHTML = page
-      ? `<header>${btn('back', '‹ Back')}<h2>${pages[page]}</h2>${title()}</header>${panels[page]()}`
+      ? `<header>${btn('back', '‹ Back')}<h2>${page === 'hub' ? 'Hangar' : pages[page]}</h2>${title()}</header>${panels[page]()}`
       : home()
   menu.scrollTop = scroll
   const canvas = menu.querySelector('canvas')
@@ -237,7 +265,9 @@ function render(keep = false) {
     ctx.scale(2, 2)
     runner(67, 90, 6, 1, false, ctx)
   }
-  document.body.className = S.mode === 'run' ? (touch() ? 'play touch' : 'play') : ''
+  S.touch = touch()
+  document.body.className =
+    S.mode === 'run' ? (S.touch ? 'play touch' + (p.auto ? ' auto' : '') : 'play') : ''
   document.body.style.setProperty('--size', p.size)
   document.body.style.setProperty('--opacity', p.opacity)
   document.querySelector('[data-k=j]').hidden = p.auto
@@ -249,14 +279,13 @@ function begin(n, carry = false, restart = false) {
     S.bank = 0
     if (touch()) {
       document.documentElement.classList.add('land')
-      mobileStart()
     }
   }
   start(n, carry, restart)
   tone(740)
 }
 function homeScreen() {
-  leaveView()
+  document.documentElement.classList.remove('land')
   clear()
   S.cam = 0
   S.mode = 'title'
@@ -271,11 +300,6 @@ function command(id) {
   if (id === 'sound' || (id === 'm' && page !== 'settings')) {
     S.mute = !S.mute
     save()
-  } else if (id === 'full') {
-    toggleFull().then(() => {
-      if (performance.now() < fullscreenError) messages.push('Fullscreen unavailable')
-      render(true)
-    })
   } else if (id === 'q') {
     homeScreen()
   } else if (id === 'zones') {
@@ -296,12 +320,15 @@ function command(id) {
     const [act, key] = id.split('-')
     if (id === 'back' || id === 'escape' || (id === 'h' && page))
       page = page === 'reset' ? 'settings' : ''
-    else if (Object.hasOwn(pages, id) || id === 'h') {
+    else if (id === 'hub' || Object.hasOwn(pages, id) || id === 'h') {
       page = id === 'h' ? 'settings' : id
       S.preview = p.skin
     } else if (!page && ['play', 'enter', ' '].includes(id)) begin(S.choice)
     else if (!page && ['a', 'arrowleft', 'd', 'arrowright'].includes(id))
-      S.choice = Math.max(1, Math.min(S.unlocked, S.choice + (['a', 'arrowleft'].includes(id) ? -1 : 1)))
+      S.choice = Math.max(
+        1,
+        Math.min(S.unlocked, S.choice + (['a', 'arrowleft'].includes(id) ? -1 : 1)),
+      )
     else if (act === 'zone' && +key <= S.unlocked && +key > 0) begin(+key)
     else if (id === 't') begin(daily())
     else if (id === 'reset') page = 'reset'
@@ -312,7 +339,7 @@ function command(id) {
     } else if (id === 'tutorial') {
       p.tutorial = []
       save()
-      begin(1)
+      begin(1, false, true)
     } else if (id === 'size' || id === 'opacity') {
       const values = id === 'size' ? [0.85, 1, 1.15] : [0.45, 0.65, 0.85, 1]
       p[id] = values[(values.indexOf(p[id]) + 1) % values.length]
@@ -335,7 +362,7 @@ function command(id) {
   render(old === page)
 }
 export function keyCommand(k) {
-  if (S.mode !== 'run' || k === 'full') command(k)
+  if (S.mode !== 'run') command(k)
 }
 menu.addEventListener('click', (e) => {
   const b = e.target.closest('button')
@@ -346,15 +373,19 @@ menu.addEventListener('click', (e) => {
   else command(id)
 })
 const hints = {
-  move: ['A / D or arrows to move', 'Hold ◀ or ▶ to move'],
-  jump: ['Space to jump', 'Tap JUMP'],
+  climb: ['Jump between the cyan platforms ↑', 'Jump between cyan platforms ↑'],
+  move: ['Hold <kbd>D</kbd> or <kbd>→</kbd> to run', 'Hold <kbd>▶</kbd> to run'],
+  gap: ['Run + <kbd>Space</kbd> to jump', 'Hold ▶ + tap JUMP'],
+  beam: ['<kbd>Shift</kbd> through red or wait for cyan', 'DASH through red or wait for cyan'],
+  slide: ['Ride the cyan platforms'],
+  crumble: ['Striped platforms collapse'],
+  drive: ['<kbd>E</kbd> Boost speed and damage', 'Tap READY to boost'],
+  arena: ['Face the boss and hold <kbd>J</kbd>', 'Face the boss to fire'],
+  armor: ['Break the gold armor'],
   double: ['Press jump twice', 'Tap JUMP twice'],
-  fire: ['Hold J or X to fire', 'Hold FIRE to shoot'],
+  fire: ['Hold <kbd>J</kbd> or <kbd>X</kbd> to fire', 'Hold FIRE to shoot'],
   dash: ['Left Shift to dash', 'Tap DASH'],
-  air: ['Jump, then Shift in air', 'Jump, then DASH in air'],
-  coin: ['Run through gold coins'],
   checkpoint: ['Pass a flag to save a checkpoint'],
-  upgrade: ['Spend SP in Character from the menu'],
 }
 guide.onclick = (event) => {
   if (event.target.closest('button')) skip()
@@ -364,10 +395,27 @@ function skip() {
   save()
 }
 function tutorial() {
-  const id =
-    S.mode === 'run' &&
-    S.cam < S.end - 835 &&
-    lessons.find((k) => !p.tutorial.includes(k) && (k !== 'upgrade' || p.points))
+  let id = ''
+  if (S.mode === 'run' && p.tutorial.length < lessons.length) {
+    const { stage, p: hero } = S
+    const x = hero.x
+    if (climbAt(S, x)) id = 'climb'
+    else if (S.bossSeen) {
+      if (S.en.at(-1)?.armor) id = 'armor'
+      else if (S.intro && !p.auto) id = 'arena'
+    } else if (stage === 1 && x < 245) id = 'move'
+    else if (stage === 1 && x <= 383) id = 'gap'
+    else if (stage === 1 && x < 2450 && S.pits.some(([edge]) => edge > x && edge - x < 120))
+      id = 'gap'
+    else if (S.beams.some((b) => b.x > x && b.x - x < 230)) id = 'beam'
+    else if (!p.auto && !p.tutorial.includes('fire')) id = 'fire'
+    else if (stage === 2 && x < 480) id = 'slide'
+    else if (stage === 4 && x < 570) id = 'crumble'
+    else if (stage === 1 && x < 720 && !p.tutorial.includes('double')) id = 'double'
+    else if (stage === 1 && x > S.checkpoints[0] - 220 && x < S.checkpoints[0]) id = 'checkpoint'
+    else if (stage === 1 && x > 1180 && x < 1400 && !p.tutorial.includes('dash')) id = 'dash'
+    if (hero.energy === 100 && !['gap', 'beam', 'armor', 'climb'].includes(id)) id = 'drive'
+  }
   if (id === lastHint) return
   lastHint = id
   guide.innerHTML = id

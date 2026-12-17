@@ -40,16 +40,22 @@ try {
     bosses.map((boss, i) => {
       start(i + 1)
       const { end, ledges, pits, maxHP, en, loot } = S
+      // Compare the preserved encounters in their original coordinates.
+      const originalX = (x) =>
+        S.sections.reduceRight((v, s) => (v >= s.end ? v - (s.end - s.start) : v), x)
+      const old = (x) => !S.sections.some((s) => x >= s.start && x < s.end)
       const level = [
         boss,
         units[i],
         worlds[biome()],
-        end,
-        ledges,
-        pits,
+        originalX(end),
+        ledges.filter(([x]) => old(x)).map(([x, y]) => [originalX(x), y]),
+        pits.filter(([x]) => old(x)).map(([x, w]) => [originalX(x), w]),
         maxHP,
-        en.map((e) => [e.base, e.type, e.h]),
-        loot.filter((a) => !['B', 'H', '$'].includes(a.id)).map(({ x, y, id }) => ({ x, y, id })),
+        en.filter((e) => old(e.base)).map((e) => [originalX(e.base), e.type, e.h]),
+        loot
+          .filter((a) => old(a.x) && !['B', 'H', '$'].includes(a.id))
+          .map(({ x, y, id }) => ({ x: originalX(x), y, id })),
       ]
       for (let n = 0; n < 90; n++) tick()
       S.cam = end - 640
@@ -60,7 +66,17 @@ try {
       return level
     }),
   )
-  assert.deepEqual(zones, JSON.parse(readFileSync('tests/zones.json')))
+  assert.deepEqual(zones.slice(5), JSON.parse(readFileSync('tests/zones.json')).slice(5))
+  assert.deepEqual(
+    zones.slice(0, 5).map((z) => [z[3], z[4].length, z[5].length, z[6], z[7].length]),
+    [
+      [3140, 8, 3, 15, 8],
+      [3850, 12, 4, 20, 12],
+      [3980, 9, 2, 23, 11],
+      [4320, 14, 6, 27, 15],
+      [4170, 11, 3, 30, 15],
+    ],
+  )
   console.log('30 zone snapshots and boss simulations OK')
   await page.evaluate(() => {
     S.unlocked = 30
@@ -79,7 +95,15 @@ try {
     }),
   )
   console.log('Checkpoint and zero-life reload OK')
-  const click = (tab, id) => tab.locator('[data-action="' + id + '"]').click({ timeout: 3500 })
+  const click = async (tab, id) => {
+    const target = tab.locator('[data-action="' + id + '"]')
+    if (
+      ['character', 'skills', 'inventory', 'badges', 'daily', 'weekly', 'login'].includes(id) &&
+      !(await target.count())
+    )
+      await tab.locator('[data-action="hub"]').click()
+    await target.click({ timeout: 3500 })
+  }
   const retry = await open()
   const loss = await retry.evaluate(() => {
     start()
@@ -99,15 +123,33 @@ try {
   assert.deepEqual(
     await retry.evaluate(() => [
       S.p.x === S.checkpoints[0],
-      S.loot.find((a) => a.id === '$').used,
+      S.loot.find((a) => a.id === '$' && a.x === 111).used,
       profile.coins,
     ]),
     [true, true, 3],
   )
   await retry.keyboard.press('p')
   await click(retry, 'restart')
-  assert.ok(await retry.evaluate(() => S.p.x === 65 && S.run.checkpoint === 0 && profile.coins === 3))
+  assert.ok(
+    await retry.evaluate(() => S.p.x === 65 && S.run.checkpoint === 0 && profile.coins === 3),
+  )
   console.log('Fall, retry, pickup ledger and explicit restart OK')
+  const climb = await open({ viewport: { width: 907, height: 510 } })
+  await climb.evaluate(() => {
+    start(2, false, true)
+    S.p.x = S.walls[0].x - 69
+    S.cam = S.walls[0].x - 280
+  })
+  await climb.waitForSelector('#guide button')
+  await climb.keyboard.press('Space')
+  await climb.waitForFunction(() => S.p.ground && S.p.y === 204)
+  await climb.keyboard.down('ArrowLeft')
+  await climb.keyboard.press('Space')
+  await climb.waitForFunction(() => S.p.x < S.walls[0].x - 172)
+  await climb.keyboard.up('ArrowLeft')
+  await climb.waitForFunction(() => S.p.ground && S.p.y === 122)
+  await climb.screenshot({ path: '.work/climb-input.png' })
+  await climb.close()
   const app = await open()
   for (const id of [
     'zones',
@@ -125,6 +167,24 @@ try {
     await click(app, 'back')
   }
   console.log('All menu screens OK')
+  const first = await open({ viewport: { width: 821, height: 462 } })
+  await click(first, 'play')
+  await first.waitForSelector('#guide button')
+  await first.screenshot({ path: '.work/first.png' })
+  await first.keyboard.down('d')
+  await first.waitForFunction(() => S.p.x === 307)
+  await first.screenshot({ path: '.work/gap.png' })
+  await first.keyboard.press('Space')
+  await first.waitForFunction(() => S.p.x > 400 && S.p.h === 6)
+  await first.keyboard.up('d')
+  await first.evaluate(() => (S.p.energy = 100))
+  await first.keyboard.press('e')
+  await first.waitForFunction(() => S.p.drive > 0 && S.p.energy === 0)
+  await first.screenshot({ path: '.work/overdrive.png' })
+  await first.keyboard.press('p')
+  await first.waitForSelector('.summary')
+  assert.equal(await first.getByText(/fullscreen/i).count(), 0)
+  await first.close()
   const sdk = await open()
   assert.deepEqual(
     await sdk.evaluate(async () => {
@@ -220,6 +280,7 @@ try {
     [568, 320],
   ]) {
     const tab = await open({ hasTouch: true, isMobile: true, viewport: { width, height } })
+    await tab.waitForSelector('[data-action="play"]')
     await tab.screenshot({ path: '.work/title' + width + '.png' })
     for (const id of ['settings', 'inventory', 'character', 'badges']) {
       await click(tab, id)
@@ -234,7 +295,7 @@ try {
       )
       await click(tab, 'back')
     }
-    await click(tab, 'play')
+    await tab.locator('[data-action="play"]').tap()
     await tab.waitForSelector('nav', { state: 'visible', timeout: 3000 })
     const client = await tab.context().newCDPSession(tab)
     const points = await Promise.all(
@@ -251,8 +312,27 @@ try {
       { timeout: 2500 },
     )
     await tab.screenshot({ path: '.work/play' + width + '.png' })
+    const overlap = await tab.evaluate(() => {
+      const h = document.querySelector('#guide').getBoundingClientRect()
+      return [...document.querySelectorAll('nav button:not([hidden])')].some((b) => {
+        const r = b.getBoundingClientRect()
+        return r.right > h.left && r.left < h.right && r.top < h.bottom && r.bottom > h.top
+      })
+    })
+    assert.equal(overlap, false, 'hint overlaps a touch target at ' + width)
     await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
     await tab.waitForFunction(() => !K.d && !K.w && !K.j && !K.shift, null, { timeout: 2000 })
+    const target = await tab.evaluate(() => {
+      S.p.energy = 100
+      const r = document.querySelector('canvas').getBoundingClientRect()
+      const u = 313 / 640,
+        v = 28 / 360
+      return innerWidth > innerHeight
+        ? [r.x + r.width * u, r.y + r.height * v]
+        : [r.x + r.width * (1 - v), r.y + r.height * u]
+    })
+    await tab.touchscreen.tap(...target)
+    await tab.waitForFunction(() => S.p.drive > 0)
     await tab.evaluate(() => window.dispatchEvent(new Event('blur')))
     await click(tab, 'q')
     await tab.close()
@@ -261,6 +341,7 @@ try {
   for (const ctx of b.contexts()) await ctx.close()
   const traverse = await open()
   const attempts = await traverse.evaluate(async () => {
+    const { navigate } = await import('/tests/route.js')
     const { trade } = await import('/src/systems/Inventory.js')
     const { upgrade } = await import('/src/systems/Progression.js')
     let losses = 0
@@ -274,12 +355,7 @@ try {
         start(n)
         K.d = true
         for (let i = 0; i < 5000 && S.mode === 'run'; i++) {
-          const p = S.p
-          if (p.ground && S.pits.some(([x, w]) => x - p.x >= 2 && x - p.x < 12)) p.buffer = 7
-          if (p.x > S.end - 350) {
-            K.d = false
-            p.face = S.en.at(-1).x > p.x ? 1 : -1
-          }
+          navigate(S, K)
           tick()
         }
         if (S.mode === 'lost') {

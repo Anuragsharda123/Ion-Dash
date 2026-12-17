@@ -3,58 +3,15 @@ import { S, c, K, profile } from '../core/State.js'
 import { save } from '../systems/Save.js'
 import { sync } from '../integrations/CrazyGamesSDK.js'
 
-let fullscreenError = 0,
-  autoFull = false
+import { activate } from '../systems/Overdrive.js'
 const rootEl = document.documentElement
-const rotated = () => rootEl.classList.contains('land') && matchMedia('(orientation:portrait)').matches
+const rotated = () =>
+  rootEl.classList.contains('land') && matchMedia('(orientation:portrait)').matches
 function coords(e) {
   const b = c.getBoundingClientRect(),
     u = (e.clientX - b.left) / b.width,
     v = (e.clientY - b.top) / b.height
   return rotated() ? [640 * v, 360 * (1 - u)] : [640 * u, 360 * v]
-}
-async function lockView() {
-  if (!rootEl.classList.contains('land')) return
-  try {
-    await screen.orientation.lock('landscape')
-  } catch {}
-}
-async function mobileStart() {
-  if (!rootEl.classList.contains('land')) return
-  if (!isFull() && screen.orientation?.lock) {
-    try {
-      await (rootEl.requestFullscreen || rootEl.webkitRequestFullscreen).call(rootEl)
-      autoFull = true
-    } catch {}
-  }
-  await lockView()
-}
-function leaveView() {
-  if (!rootEl.classList.contains('land')) return
-  rootEl.classList.remove('land')
-  try {
-    screen.orientation.unlock()
-  } catch {}
-  if (autoFull && isFull()) toggleFull()
-  autoFull = false
-}
-document.addEventListener('fullscreenchange', () => {
-  if (!isFull()) autoFull = false
-})
-function isFull() {
-  return document.fullscreenElement || document.webkitFullscreenElement
-}
-async function toggleFull() {
-  const root = document.documentElement
-  try {
-    if (isFull()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document)
-    else {
-      await (root.requestFullscreen || root.webkitRequestFullscreen).call(root)
-      await lockView()
-    }
-  } catch {
-    fullscreenError = performance.now() + 3000
-  }
 }
 export function wake() {
   try {
@@ -76,10 +33,7 @@ export function clear() {
 export function setup(command) {
   function press(k) {
     wake()
-    if (k === 'f') {
-      command('full')
-      return
-    }
+
     if (S.mode !== 'run') {
       command(k)
       return
@@ -90,6 +44,7 @@ export function setup(command) {
       sync()
       return
     }
+    if (k === 'e') activate(S.p)
     if (k === 'g') {
       S.p.gun = profile.equipped
       S.notice = 'EQUIPPED'
@@ -112,7 +67,8 @@ export function setup(command) {
   window.oncontextmenu = (e) => e.preventDefault()
   window.onkeydown = (e) => {
     if (e.target.closest?.('button') && ['Space', 'Enter'].includes(e.code)) return
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault()
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code))
+      e.preventDefault()
     const k = e.key.toLowerCase()
     if (e.repeat || e.code === 'ShiftRight') return
     held.add(k)
@@ -158,7 +114,8 @@ export function setup(command) {
       press('w')
       return
     }
-    if (S.mode === 'run' && y <= 46) press(x > 130 && x < 275 ? 'g' : x > 490 && x < 566 ? 'm' : 'p')
+    if (S.mode === 'run' && y <= 46)
+      press(x >= 275 && x < 354 ? 'e' : x > 130 && x < 275 ? 'g' : x > 490 && x < 566 ? 'm' : 'p')
   }
   for (const b of document.querySelectorAll('nav button')) {
     const k = b.dataset.k
@@ -179,5 +136,3 @@ export function setup(command) {
         }
   }
 }
-
-export { fullscreenError, isFull, leaveView, mobileStart, toggleFull }

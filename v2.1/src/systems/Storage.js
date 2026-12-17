@@ -10,7 +10,17 @@ const ids = (v, max, min = 0) => list(v).filter((x) => Number.isInteger(x) && x 
 const day = (v) =>
   typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && Number.isFinite(Date.parse(v)) ? v : ''
 const flag = (v, d = false) => (typeof v === 'boolean' ? v : d)
-export const lessons = ['move', 'jump', 'double', 'fire', 'dash', 'air', 'coin', 'checkpoint', 'upgrade']
+export const lessons = [
+  'move',
+  'jump',
+  'double',
+  'fire',
+  'dash',
+  'air',
+  'coin',
+  'checkpoint',
+  'upgrade',
+]
 export const settings = ['auto', 'rank', 'music', 'mute', 'size', 'opacity']
 function read(raw) {
   try {
@@ -52,10 +62,16 @@ export function normalize(data, coarse = false) {
       used: ids(r.used, 64),
       damaged: flag(r.damaged),
       checkpoint: int(r.checkpoint, 2),
-      x: int(r.x, 7000, 65),
+      x: int(r.x, 14000, 65),
       rapid: flag(r.rapid),
       gun: typeof r.gun === 'string' && /^[ISMLFPTQCE]$/.test(r.gun) ? r.gun : null,
     })
+    // Old patrol and pickup indices no longer identify the same objects.
+    if (n <= 5 && d.gameVersion === '1.2.0') {
+      run.kills = []
+      run.items = []
+      run.used = []
+    }
     runs[n] = run
   }
   const level = int(d.level, 100, 1)
@@ -88,7 +104,7 @@ export function normalize(data, coarse = false) {
     lifetime: Math.max(int(d.coins), int(d.lifetime)),
     gameCoins: int(d.gameCoins),
     schemaVersion: 2,
-    gameVersion: '1.2.0',
+    gameVersion: '3.1.0',
     updatedAt: int(d.updatedAt, Number.MAX_SAFE_INTEGER),
     coins: int(d.coins),
     owned,
@@ -125,7 +141,8 @@ export function load(store, coarse = false) {
     const data = read(raw)
     if (data?.schemaVersion === 2) return { profile: normalize(data, coarse), raw }
     if (raw !== null) {
-      if (data?.schemaVersion > 2) return { profile, raw, warning: 'Newer save found. Session only.' }
+      if (data?.schemaVersion > 2)
+        return { profile, raw, warning: 'Newer save found. Session only.' }
       store.setItem(key + '.corrupt', raw)
     }
     const old = Object.fromEntries(legacy.map((k) => [k, store.getItem(k)]))

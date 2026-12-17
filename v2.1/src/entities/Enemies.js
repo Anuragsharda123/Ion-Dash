@@ -1,3 +1,4 @@
+import { groundAt } from '../core/Terrain.js'
 import { evade, aimAtPlayer, nextAttack, shotSpeed, strafe } from './Tactics.js'
 import { intersects } from '../core/Physics.js'
 import { S, sin, profile } from '../core/State.js'
@@ -35,8 +36,8 @@ function moveMiniShot(b) {
     b.v *= 1.009
   }
   if (b.rank === 2) b.y += 1.55 * sin(b.age * 0.17)
-  if (b.rank === 3 && !b.bounced && b.y >= 280 && b.v > 0) {
-    b.y = 280
+  if (b.rank === 3 && !b.bounced && b.y >= groundAt(S, b.x) - 6 && b.v > 0) {
+    b.y = groundAt(S, b.x) - 6
     b.v = -Math.max(1, b.v)
     b.bounced = true
   }
@@ -68,11 +69,14 @@ function maneuvers(e) {
       if (pattern === 3) w = sin(Math.PI * u) ** 3
       if (pattern === 5) w = Math.abs(sin(2 * Math.PI * u))
       e.x += (e.tx - e.x) * w
-      let curve = [0, 0, -76 * bend, 52 * bend, 54 * sin(4 * Math.PI * u), -48 * bend * bend][pattern]
+      let curve = [0, 0, -76 * bend, 52 * bend, 54 * sin(4 * Math.PI * u), -48 * bend * bend][
+        pattern
+      ]
       e.y = Math.max(85, Math.min(255, e.y + (e.ty - e.y) * w + curve))
       return
     }
   }
+  if (S.stage === 1 || (S.stage === 2 && !boss)) return
   if (!boss) strafe(e, S.p, S.stage, profile.rank)
   evade(e, S, profile.rank)
 }
@@ -101,6 +105,10 @@ function bossFire(e, aim, speed) {
       if (n % 3 < 2) e.cd = 17
       break
     case 4:
+      if (e.exposed && n % 2 === 1) {
+        fan(5, 0.23, aim, 1.12)
+        break
+      }
       for (let i = -2; i <= 2; i++) emit(Math.PI / 2, 0.84, S.p.x + i * 78, 44)
       break
     case 5:
@@ -169,13 +177,24 @@ function enemy(e, hurt, defeat) {
           235 + 30 * sin(z),
           162 + 55 * sin(z * 2),
         ][k]
+    if (!b) {
+      e.offset = groundAt(S, e.x) - 286
+      e.y += e.offset
+    }
     maneuvers(e)
+    if (!b) e.y = Math.min(e.y, groundAt(S, e.x) - 16)
   }
   const b = e.boss,
     k = e.type % 6,
     r = Math.floor(e.type / 6)
   if (
-    intersects(e.oldX - S.p.oldX, e.oldY - S.p.oldY + 16, e.x - S.p.x, e.y - S.p.y + 16, b ? 56 : 26)
+    intersects(
+      e.oldX - S.p.oldX,
+      e.oldY - S.p.oldY + 16,
+      e.x - S.p.x,
+      e.y - S.p.y + 16,
+      b ? 56 : 26,
+    )
   ) {
     if (!b && S.p.shield) {
       defeat(e)
@@ -183,8 +202,8 @@ function enemy(e, hurt, defeat) {
     }
     hurt()
   }
-  if (skip || --e.cd > 0) return
-  if (e.x < S.cam + 8 || e.x > S.cam + 632) {
+  if (skip || (b && S.intro > (S.stage === 1 ? 24 : 70)) || --e.cd > 0) return
+  if (e.x < S.cam + 8 || e.x > S.cam + 632 || e.y < S.camY + 55 || e.y > S.camY + 330) {
     e.cd = 14
     return
   }
@@ -195,6 +214,10 @@ function enemy(e, hurt, defeat) {
   e.cd = nextAttack(profile.rank, S.stage, b, [-6, 8, 0, 10, -4][rhythm])
   // Alternate double shots and singles on the two single-shot chassis.
   if (!b && (k === 0 || k === 2) && profile.rank > 0 && e.round % 3 === 0) e.cd = 16
+  if (S.stage === 1) {
+    speed *= 0.75
+    e.cd = b ? 105 : 140
+  } else if (S.stage === 2) e.cd += 25
   if (!b) return miniAttack(e, k, r, aim, speed)
   bossFire(e, aim, speed)
 }

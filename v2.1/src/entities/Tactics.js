@@ -60,7 +60,8 @@ function threat(e, shots, horizon) {
       dy = e.y - s.y,
       speed2 = s.u * s.u + s.v * s.v
     const frames = (dx * s.u + dy * s.v) / speed2
-    if (!(frames >= 4 && frames <= horizon) || frames * s.speed > s.range - s.age * s.speed) continue
+    if (!(frames >= 4 && frames <= horizon) || frames * s.speed > s.range - s.age * s.speed)
+      continue
     // Squared perpendicular distance from the projected shot path.
     const cross = dx * s.v - dy * s.u
     if (cross * cross > radius * radius * speed2) continue
@@ -89,7 +90,8 @@ export function evade(e, world, rank) {
     if (shot) {
       const vertical = Math.abs(shot.v) > Math.abs(shot.u)
       const distance = e.boss ? 78 : 46 + (e.type % 3) * 5
-      e.dir = e.y > 205 ? -1 : e.y < 149 ? 1 : e.index % 2 ? 1 : -1
+      const height = e.y - (e.offset || 0)
+      e.dir = height > 205 ? -1 : height < 149 ? 1 : e.index % 2 ? 1 : -1
       e.stepX = vertical ? (e.x - world.cam > 320 ? -1 : 1) * distance : 0
       e.stepY = vertical ? 0 : e.dir * distance
       e.evade = dodgeTicks
@@ -108,7 +110,8 @@ export function evade(e, world, rank) {
       e.x = Math.max(e.base - bound, Math.min(e.base + bound, e.x + e.stepX * amount))
     }
     if (e.stepY) {
-      const room = e.stepY < 0 ? e.y - (e.boss ? 101 : 86) : (e.boss ? 240 : 270) - e.y
+      const height = e.y - (e.offset || 0)
+      const room = e.stepY < 0 ? height - (e.boss ? 101 : 86) : (e.boss ? 240 : 270) - height
       e.y += e.dir * Math.max(0, Math.min(room, Math.abs(e.stepY))) * amount
     }
     e.evade--

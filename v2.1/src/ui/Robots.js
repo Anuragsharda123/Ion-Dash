@@ -1,3 +1,4 @@
+import { groundAt } from '../core/Terrain.js'
 import { g, S } from '../core/State.js'
 import { signals } from '../entities/Enemies.js'
 import { ellipse, glow, linear, radial, line, surface } from './Paint.js'
@@ -27,7 +28,19 @@ function plate(ctx, d, fill, outline = dark, weight = 1) {
   ctx.stroke(path)
 }
 function chrome(ctx, y, h) {
-  return linear(ctx, 0, y, 0, y + h, '#dae6f3', '#78889e', '#37475e', '#172034', '#48536b', '#0a1226')
+  return linear(
+    ctx,
+    0,
+    y,
+    0,
+    y + h,
+    '#dae6f3',
+    '#78889e',
+    '#37475e',
+    '#172034',
+    '#48536b',
+    '#0a1226',
+  )
 }
 function joint(ctx, x, y, r) {
   ellipse(ctx, x, y, r, r, dark)
@@ -220,10 +233,21 @@ function build(e) {
   return { body: body.canvas, side: side.canvas, tint }
 }
 export function shadow(x, y, size) {
-  if (y > 288 || S.pits.some(([u, w]) => x > u && x < u + w)) return
-  let floor = 286
-  for (const [u, v] of S.ledges) if (y <= v && x > u && x < u + 140) floor = Math.min(v, floor)
-  glow(g, x, floor, size + 0.08 * (floor - y), 3, '#030717', Math.max(0.12, 0.87 - (floor - y) * 0.005))
+  let floor = groundAt(S, x)
+  if (y > floor + 2) return
+  if (S.pits.some(([u, w]) => x > u && x < u + w)) floor = Infinity
+  for (const [u, v, width = 140] of S.ledges)
+    if (y <= v && x > u && x < u + width) floor = Math.min(v, floor)
+  if (!Number.isFinite(floor)) return
+  glow(
+    g,
+    x,
+    floor,
+    size + 0.08 * (floor - y),
+    3,
+    '#030717',
+    Math.max(0.12, 0.87 - (floor - y) * 0.005),
+  )
 }
 export function robot(e) {
   if (stage !== S.stage) {
@@ -259,7 +283,7 @@ export function robot(e) {
   g.scale(size, size)
   const tilt = Math.max(-0.16, Math.min(0.16, (e.x - (e.oldX ?? e.x)) * 0.032))
   g.rotate(tilt)
-  const hovering = boss || ![0, 2].includes(k) || e.y < 260
+  const hovering = boss || ![0, 2].includes(k) || e.y < groundAt(S, e.x) - 26
   if (hovering) {
     const length = (boss ? 11 : 10) + Math.sin(t * 2) * 2
     for (const x of [-7, 7]) {
@@ -270,7 +294,9 @@ export function robot(e) {
   for (const direction of [-1, 1]) {
     g.save()
     g.scale(direction, 1)
-    g.rotate(Math.sin(t + (hovering ? 0 : direction * 1.57)) * (boss ? 0.075 : hovering ? 0.16 : 0.1))
+    g.rotate(
+      Math.sin(t + (hovering ? 0 : direction * 1.57)) * (boss ? 0.075 : hovering ? 0.16 : 0.1),
+    )
     g.drawImage(side, -28, -28, 56, 56)
     g.restore()
   }

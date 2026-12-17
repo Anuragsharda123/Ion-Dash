@@ -1,3 +1,6 @@
+import { extendRoute, groundAt, camera, blocked } from './Terrain.js'
+import { buildMission, missions, updatePlatforms } from '../config/Missions.js'
+import { charge } from '../systems/Overdrive.js'
 import { firstAttack } from '../entities/Tactics.js'
 import { track } from '../systems/Challenges.js'
 import { fire, impact } from '../systems/Combat.js'
@@ -26,6 +29,10 @@ function start(n = 1, carry = false, restart = false) {
   S.mode = 'run'
   S.score = S.bank
   S.p = {
+    energy: 0,
+    drive: 0,
+    chain: 0,
+    lastHit: -100,
     x: 65,
     y: 286,
     v: 0,
@@ -51,58 +58,70 @@ function start(n = 1, carry = false, restart = false) {
   if (debut[n]) S.notice = 'NEW  ' + debut[n] + ' / ' + guns[debut[n]]
   if (n === 3) S.notice = 'NEW  R / RAPID FIRE'
   S.p.message = 110
-  let count = 10 + Math.floor(n / 5)
-  for (let i = 0; i < count; i++) {
-    let x = 145 + i * 365 + (n > 3 && i ? Math.round(36 * sin(i + n)) : 0),
-      y = 210 + Math.round(24 * sin(i * ((n % 5) + 1) + n))
-    S.ledges.push([x, y])
-    let kit = kits[n - 1]
-    let id = [
-      kit[0],
-      n >= 3 && n % 3 !== 1 ? 'R' : null,
-      null,
-      '+',
-      null,
-      'A',
-      kit[1],
-      null,
-      '+',
-      null,
-      'A',
-      '+',
-      n % 3 === 1 ? 'R' : null,
-      null,
-      '+',
-      'A',
-    ][i]
-    if (id) S.loot.push({ x: x + 68, y: y - 18, id })
-    if (n >= 3 && i > 1 && i < count - 1 && (i + n) % Math.max(3, 6 - Math.floor(n / 7)) === 0)
-      S.pits.push([x + 24, 58 + n])
-    for (let j = 0; j < 2 + (i % 4 < n / 10 - 1 ? 1 : 0); j++) {
-      let type = j === 0 ? n - 1 : Math.max(0, n - 1 - ((i + j) % 6))
-      S.en.push({
-        base: x + 180 + j * 78,
-        x: x + 180 + j * 78,
-        y: 262,
-        type,
-        h: 2 + Math.floor(n / 9),
-        cd: firstAttack(profile.rank, j),
-        round: 0,
-      })
+  S.beams = []
+  S.platforms = []
+  S.intro = 0
+  S.bossSeen = false
+  const mission = missions[n]
+  if (mission) buildMission(S, mission, (slot) => firstAttack(profile.rank, slot))
+  else {
+    let count = 10 + Math.floor(n / 5)
+    for (let i = 0; i < count; i++) {
+      let x = 145 + i * 365 + (n > 3 && i ? Math.round(36 * sin(i + n)) : 0),
+        y = 210 + Math.round(24 * sin(i * ((n % 5) + 1) + n))
+      S.ledges.push([x, y])
+      let kit = kits[n - 1]
+      let id = [
+        kit[0],
+        n >= 3 && n % 3 !== 1 ? 'R' : null,
+        null,
+        '+',
+        null,
+        'A',
+        kit[1],
+        null,
+        '+',
+        null,
+        'A',
+        '+',
+        n % 3 === 1 ? 'R' : null,
+        null,
+        '+',
+        'A',
+      ][i]
+      if (id) S.loot.push({ x: x + 68, y: y - 18, id })
+      if (n >= 3 && i > 1 && i < count - 1 && (i + n) % Math.max(3, 6 - Math.floor(n / 7)) === 0)
+        S.pits.push([x + 24, 58 + n])
+      for (let j = 0; j < 2 + (i % 4 < n / 10 - 1 ? 1 : 0); j++) {
+        let type = j === 0 ? n - 1 : Math.max(0, n - 1 - ((i + j) % 6))
+        S.en.push({
+          base: x + 180 + j * 78,
+          x: x + 180 + j * 78,
+          y: 262,
+          type,
+          h: 2 + Math.floor(n / 9),
+          cd: firstAttack(profile.rank, j),
+          round: 0,
+        })
+      }
     }
+    for (const [x] of S.ledges) S.loot.push({ x: x - 34, y: 265, id: '$' })
+    let spots = S.ledges.map(([x]) => x + 150)
+    function drop(id) {
+      let x = spots.splice(Math.floor(Math.random() * spots.length), 1)[0]
+      S.loot.push({ x, y: 265, id })
+    }
+    if (n >= 20) S.loot.push({ x: count * 365 + 56, y: 264, id: '+' })
+    if (Math.random() < 0.72) drop('B')
+    if (S.lives < 5 && !run.items.includes(64) && Math.random() < 0.45) drop('H')
+    S.end = count * 365 + 850
+    S.maxHP = 24 + n * 2
+    S.checkpoints = [S.ledges[Math.floor(count / 2)][0] - 92, S.end - 810]
   }
-  for (const [x] of S.ledges) S.loot.push({ x: x - 34, y: 265, id: '$' })
-  let spots = S.ledges.map(([x]) => x + 150)
-  function drop(id) {
-    let x = spots.splice(Math.floor(Math.random() * spots.length), 1)[0]
-    S.loot.push({ x, y: 265, id })
-  }
-  if (n >= 20) S.loot.push({ x: count * 365 + 56, y: 264, id: '+' })
-  if (n === 1 || Math.random() < 0.72) drop('B')
-  if (S.lives < 5 && !run.items.includes(64) && Math.random() < 0.45) drop('H')
-  S.end = count * 365 + 850
-  S.maxHP = 24 + n * 2
+  const originalLoot = S.loot.length
+  extendRoute(S)
   S.en.push({
+    armor: mission?.armor || 0,
     base: S.end - 150,
     x: S.end - 150,
     y: 201,
@@ -112,20 +131,22 @@ function start(n = 1, carry = false, restart = false) {
     cd: firstAttack(profile.rank, 0, true),
     round: 0,
   })
-  S.checkpoints = [S.ledges[Math.floor(count / 2)][0] - 92, S.end - 810]
   run.kills = run.kills.filter((i) => i < S.en.length - 1)
   S.en.forEach((e, i) => {
     e.index = i
   })
   S.en = S.en.filter((e) => !run.kills.includes(e.index))
   S.loot.forEach((a, i) => {
-    a.index = i
-    a.used = run.used.includes(i) || run.items.includes(a.id === 'H' ? 64 : i)
+    // Reserve a stable block for the extra terrain regardless of random drops.
+    a.index = i < originalLoot ? i : 40 + i - originalLoot
+    a.used = run.used.includes(a.index) || run.items.includes(a.id === 'H' ? 64 : a.index)
   })
   S.score += run.kills.length * 100
   if (run.checkpoint) {
     S.p.x = run.x = S.checkpoints[run.checkpoint - 1]
     S.cam = S.p.x - 195
+    S.p.y = groundAt(S, S.p.x)
+    camera(S, true)
     S.p.safe = S.lives ? 120 : 60
     S.p.gun = run.gun && ('ISMLF'.includes(run.gun) || profile.weapons[run.gun]) ? run.gun : gun
     S.p.rapid = run.rapid
@@ -169,6 +190,7 @@ function defeat(e) {
   track(profile, 'earned', xp)
   track(profile, 'kills')
   if (e.boss) track(profile, 'bosses')
+  if (!e.boss) charge(S.p, 12)
   e.h = 0
   S.run.kills.push(e.index)
   S.score += e.boss ? 1500 : 100
@@ -231,7 +253,23 @@ function tick() {
   S.p.land = (S.p.land || 0) * 0.73
   S.p.kick = (S.p.kick || 0) * 0.62
   if (dx) learn('move')
+  updatePlatforms(S)
+  if (S.p.drive > 0) S.p.drive--
   move(S.p, dx, S, action, S.stats)
+  if (S.intro) S.intro--
+  if (!S.bossSeen && S.cam > S.end - 835) {
+    S.bossSeen = true
+    S.intro = 90
+    tone(185, 0.45)
+  }
+  for (const beam of S.beams) {
+    if (beam.phase < 90 || Math.abs(beam.x - S.p.x) > 12 || S.p.y < 105) continue
+    if (S.p.dashing) {
+      if (!beam.dodged) charge(S.p, 25)
+      beam.dodged = true
+    } else hurt()
+    if (S.mode !== 'run') return
+  }
   if (S.p.dash && S.dust.length <= 157)
     for (let i = 0; i < 3; i++)
       S.dust.push({
@@ -242,7 +280,7 @@ function tick() {
         l: 8,
         f: i === 1 ? '#c287ff' : ice,
       })
-  if (S.p.y > 365) {
+  if (S.p.y > groundAt(S, S.p.x) + 79) {
     finish('lost')
     return
   }
@@ -281,8 +319,14 @@ function tick() {
     if (b.id) {
       impact(b, ox, oy, defeat, burst)
       if (S.mode !== 'run') return
-    } else if (intersects(ox - S.p.oldX, oy - S.p.oldY + 18, b.x - S.p.x, b.y - S.p.y + 18, 13, 21)) {
-      hurt()
+    } else if (
+      intersects(ox - S.p.oldX, oy - S.p.oldY + 18, b.x - S.p.x, b.y - S.p.y + 18, 13, 21)
+    ) {
+      if (S.p.dashing) {
+        charge(S.p, 20)
+        burst(b.x, b.y, ice, 10)
+        tone(980, 0.1)
+      } else hurt()
       b.dead = true
       if (!S.p.h) return
     }
@@ -290,7 +334,14 @@ function tick() {
   compact(S.en, (e) => e.h)
   compact(
     S.shots,
-    (b) => !b.dead && b.x > S.cam - 20 && b.x < S.cam + 660 && b.y > 0 && b.y < 310 && b.age < 330,
+    (b) =>
+      !b.dead &&
+      b.x > S.cam - 20 &&
+      b.x < S.cam + 660 &&
+      b.y > S.camY - 60 &&
+      b.y < S.camY + 360 &&
+      !blocked(S, b.x, b.y) &&
+      b.age < 330,
   )
   compact(S.dust, (a) => {
     a.x += a.u
@@ -312,6 +363,7 @@ function hurt() {
   if (S.p.safe || S.p.shield) return
   // Keep the late-game grace bonus on Easy. Normal and Hard keep their opening timings.
   S.p.safe = [S.stage > 10 ? 175 : 145, 90, 70][profile.rank]
+  S.p.chain = 0
   S.shake = 9
   if (!S.run.damaged) {
     S.run.damaged = true
@@ -332,7 +384,8 @@ function rescue() {
   S.p.x = Math.max(S.cam + 15, S.p.x - 40)
   for (let [x, w] of S.pits) if (S.p.x > x - 10 && S.p.x < x + w + 10) S.p.x = x + w + 16
   resetMotion(S.p)
-  S.p.y = 170
+  S.p.y = groundAt(S, S.p.x) - 116
+  camera(S, true)
   S.p.v = 0
   S.p.h = S.stats.hp
   S.p.armor = S.stats.armor

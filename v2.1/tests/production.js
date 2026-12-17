@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const html = readFileSync('dist/index.html', 'utf8')
 assert.deepEqual(readdirSync('dist'), ['index.html'])
+assert.doesNotMatch(html, /requestFullscreen|exitFullscreen|data-action="full"/i)
 const browser = await chromium.launch({ channel: process.env.BROWSER || 'chrome' })
 const errors = []
 try {
