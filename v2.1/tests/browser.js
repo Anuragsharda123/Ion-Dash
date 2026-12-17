@@ -22,7 +22,7 @@ async function open(options = {}) {
   await page.route('https://sdk.crazygames.com/**', (r) => r.abort())
   await page.goto(base)
   await page.evaluate(async () => {
-    for (const m of ['core/State', 'config/Zones', 'core/Engine', 'ui/Renderer'])
+    for (const m of ['core/State', 'core/Terrain', 'config/Zones', 'core/Engine', 'ui/Renderer'])
       Object.assign(window, await import('/src/' + m + '.js'))
   })
   return page
@@ -40,22 +40,18 @@ try {
     bosses.map((boss, i) => {
       start(i + 1)
       const { end, ledges, pits, maxHP, en, loot } = S
-      // Compare the preserved encounters in their original coordinates.
-      const originalX = (x) =>
-        S.sections.reduceRight((v, s) => (v >= s.end ? v - (s.end - s.start) : v), x)
-      const old = (x) => !S.sections.some((s) => x >= s.start && x < s.end)
+      // Check encounter identities independently of their new world positions.
       const level = [
         boss,
         units[i],
         worlds[biome()],
-        originalX(end),
-        ledges.filter(([x]) => old(x)).map(([x, y]) => [originalX(x), y]),
-        pits.filter(([x]) => old(x)).map(([x, w]) => [originalX(x), w]),
+        end,
+        ledges.length,
+        pits.length,
         maxHP,
-        en.filter((e) => old(e.base)).map((e) => [originalX(e.base), e.type, e.h]),
-        loot
-          .filter((a) => old(a.x) && !['B', 'H', '$'].includes(a.id))
-          .map(({ x, y, id }) => ({ x: originalX(x), y, id })),
+        en.filter((e) => e.index < en.length - 3 || e.boss).map((e) => [e.type, e.h]),
+        loot.filter((a) => a.index < 40 && !['B', 'H', '$'].includes(a.id)).map((a) => a.id),
+        S.terrain.map((s) => [s.x, s.y, s.grade]),
       ]
       for (let n = 0; n < 90; n++) tick()
       S.cam = end - 640
@@ -66,22 +62,39 @@ try {
       return level
     }),
   )
-  assert.deepEqual(zones.slice(5), JSON.parse(readFileSync('tests/zones.json')).slice(5))
+  const originals = JSON.parse(readFileSync('tests/zones.json'))
+  for (const [i, z] of zones.entries()) {
+    const old = originals[i]
+    assert.deepEqual(z.slice(0, 3), old.slice(0, 3))
+    if (i < 5) continue
+    assert.ok(z[3] > old[3] + 2000)
+    assert.equal(z[6], old[6])
+    assert.deepEqual(
+      z[7],
+      old[7].map(([, type, h]) => [type, h]),
+    )
+    assert.deepEqual(
+      z[8],
+      old[8].map(({ id }) => id),
+    )
+  }
   assert.deepEqual(
-    zones.slice(0, 5).map((z) => [z[3], z[4].length, z[5].length, z[6], z[7].length]),
+    zones.slice(0, 5).map((z) => [z[4], z[5], z[6], z[7].length]),
     [
-      [3140, 8, 3, 15, 8],
-      [3850, 12, 4, 20, 12],
-      [3980, 9, 2, 23, 11],
-      [4320, 14, 6, 27, 15],
-      [4170, 11, 3, 30, 15],
+      [8, 3, 15, 8],
+      [15, 5, 20, 12],
+      [9, 3, 23, 11],
+      [20, 7, 27, 15],
+      [11, 4, 30, 15],
     ],
   )
+  assert.equal(new Set(zones.map((z) => JSON.stringify(z[9]))).size, 30)
   console.log('30 zone snapshots and boss simulations OK')
   await page.evaluate(() => {
     S.unlocked = 30
     start(7, false, true)
     S.p.x = S.checkpoints[0]
+    S.p.y = groundAt(S, S.p.x)
     tick()
     S.lives = 0
     finish('lost')
@@ -111,6 +124,7 @@ try {
     tick()
     const initial = profile.coins
     S.p.x = S.checkpoints[0]
+    S.p.y = groundAt(S, S.p.x)
     tick()
     S.p.y = 370
     tick()
@@ -279,11 +293,27 @@ try {
     [390, 844],
     [568, 320],
   ]) {
-    const tab = await open({ hasTouch: true, isMobile: true, viewport: { width, height } })
+    const tab = await open({
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width, height },
+    })
     await tab.waitForSelector('[data-action="play"]')
     await tab.screenshot({ path: '.work/title' + width + '.png' })
-    for (const id of ['settings', 'inventory', 'character', 'badges']) {
+    for (const id of ['zones', 'settings', 'inventory', 'character', 'badges']) {
       await click(tab, id)
+      if (id === 'zones') {
+        assert.equal(await tab.locator('.courses button svg').count(), 30)
+        await tab.screenshot({ path: '.work/routes' + width + '.png' })
+        assert.ok(
+          await tab.evaluate(() =>
+            Array.from(document.querySelectorAll('.courses button')).every(
+              (b) => b.scrollWidth <= b.clientWidth + 1,
+            ),
+          ),
+          'route label overflow ' + width,
+        )
+      }
       if (id === 'settings') await click(tab, 'a')
       if (id === 'character') await tab.screenshot({ path: '.work/char' + width + '.png' })
       assert.ok(
@@ -302,10 +332,17 @@ try {
       ['d', 'w', 'j', 'shift'].map(async (k, id) => {
         const box = await tab.locator('[data-k="' + k + '"]').boundingBox()
         assert.ok(box.width >= 43 && box.height >= 43)
-        return { x: box.x + box.width / 2, y: box.y + box.height / 2, id: id + 1 }
+        return {
+          x: box.x + box.width / 2,
+          y: box.y + box.height / 2,
+          id: id + 1,
+        }
       }),
     )
-    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points })
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: points,
+    })
     await tab.waitForFunction(
       () => S.p.cooldown > 0 && S.p.x > 65 && S.p.jumps === 1 && S.shots.length,
       null,
@@ -320,8 +357,13 @@ try {
       })
     })
     assert.equal(overlap, false, 'hint overlaps a touch target at ' + width)
-    await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
-    await tab.waitForFunction(() => !K.d && !K.w && !K.j && !K.shift, null, { timeout: 2000 })
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchCancel',
+      touchPoints: [],
+    })
+    await tab.waitForFunction(() => !K.d && !K.w && !K.j && !K.shift, null, {
+      timeout: 2000,
+    })
     const target = await tab.evaluate(() => {
       S.p.energy = 100
       const r = document.querySelector('canvas').getBoundingClientRect()

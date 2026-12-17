@@ -104,7 +104,7 @@ export function normalize(data, coarse = false) {
     lifetime: Math.max(int(d.coins), int(d.lifetime)),
     gameCoins: int(d.gameCoins),
     schemaVersion: 2,
-    gameVersion: '3.1.0',
+    gameVersion: '3.2.2',
     updatedAt: int(d.updatedAt, Number.MAX_SAFE_INTEGER),
     coins: int(d.coins),
     owned,

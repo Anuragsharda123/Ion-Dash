@@ -12,7 +12,7 @@ const shots = [
   [4, 'M', 0, 65, 14, 108],
   [10, 'T', 1, 65, 25, 112],
   [13, 'L', 2, 65, 40, 99],
-  [5, 'M', 0, 65, 72, 104],
+  [5, 'M', 0, 65, 54, 104],
 ]
 const coverFrames = 9
 const frames = coverFrames + shots.reduce((a, s) => a + s[5], 0)
@@ -70,13 +70,21 @@ function encode(name) {
   }
 }
 
-const browser = await chromium.launch({ channel: process.env.BROWSER || 'chrome' })
+const browser = await chromium.launch({
+  channel: process.env.BROWSER || 'chrome',
+})
 const outputs = []
 try {
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
+  const page = await browser.newPage({
+    viewport: { width: 1920, height: 1080 },
+  })
   await page.route('**/*', (route) => {
     const path = new URL(route.request().url()).pathname.slice(1)
-    if (!path) return route.fulfill({ contentType: 'text/html', body: '<canvas></canvas>' })
+    if (!path)
+      return route.fulfill({
+        contentType: 'text/html',
+        body: '<canvas></canvas>',
+      })
     if (!/^src\/[a-zA-Z]+\/[a-zA-Z]+\.js$/.test(path)) return route.abort()
     let body = readFileSync(path, 'utf8')
     // Take a clean frame for the vertical crop just before the horizontal HUD is painted.
@@ -93,6 +101,7 @@ try {
   const opening = await page.evaluate(async (covers) => {
     const { S, profile, K, c, g } = await import('/src/core/State.js')
     const { start, tick } = await import('/src/core/Engine.js')
+    const { groundAt, camera } = await import('/src/core/Terrain.js')
     const { draw } = await import('/src/ui/Renderer.js')
     const { activate } = await import('/src/systems/Overdrive.js')
     const { normalize, lessons } = await import('/src/systems/Storage.js')
@@ -156,13 +165,11 @@ try {
       start(n, false, true)
       if (n === 5) x = S.end - 560
       if (n === 4) x = S.walls[0].x - 237
-      if (n === 10) x = S.sections[0].right - 110
-      if (n === 13) x = S.sections[0].start - 80
+      if (n === 10) x = S.walls[0].x + 190
+      if (n === 13) x = S.bridges[0].left - 170
       S.p.x = x
-      if (n === 10) {
-        S.p.y = S.sections[0].top
-        S.camY = S.p.y - 286
-      }
+      S.p.y = groundAt(S, x)
+      camera(S, true)
       S.cam = Math.max(0, Math.min(x - 195, S.end - 640))
       if (n === 5) {
         S.run.checkpoint = 2
@@ -199,8 +206,13 @@ try {
       }
       if (zone === 10 || zone === 13) {
         if (zone === 10 && [109, 192].includes(t)) jump()
-        if (zone === 13 && [137, 206].includes(t)) jump()
-        if (t === 87 || t === 204) dash()
+        if (
+          zone === 13 &&
+          p.ground &&
+          S.bridges[0].decks.some(([x, y, w]) => p.y === y && x + w - p.x < 26 && p.x < x + w)
+        )
+          jump()
+        if (zone === 10 && (t === 87 || t === 204)) dash()
         if (t >= 207 && p.energy === 100) activate(p)
         if (p.ground && S.pits.some(([a]) => a >= p.x && a - p.x < 18)) jump()
       }

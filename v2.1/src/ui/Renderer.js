@@ -283,6 +283,8 @@ function obstacles() {
   }
   for (const { x, phase } of S.beams) {
     if (x < S.cam - 30 || x > S.cam + 670) continue
+    g.save()
+    g.translate(0, groundAt(S, x) - 286)
     const active = phase >= 90
     const color = active ? pink : phase > 62 ? gold : ice
     if (active) {
@@ -298,6 +300,7 @@ function obstacles() {
       glow(g, x, y, 24, 14, color, 0.7)
     }
     meter(x - 16, 86, 32, 4, 1 - (phase % 90) / 90, color)
+    g.restore()
   }
 }
 function aura(p) {
@@ -358,7 +361,6 @@ function draw() {
     )
     g.translate(0, -S.camY)
     terrain()
-    for (const [x, y, width] of S.ledges) ledge(x, y, width)
     for (let [x, w] of S.pits) {
       if (x + w + 8 < S.cam || x - 8 > S.cam + 640) continue
       g.save()
@@ -375,10 +377,14 @@ function draw() {
       label('▼', x + w / 2, 314, 17, pink, 'center')
       g.restore()
     }
+    for (const [x, y, width] of S.ledges) ledge(x, y, width)
     obstacles()
     for (const [i, x] of S.checkpoints.entries()) {
+      g.save()
+      g.translate(0, groundAt(S, x) - 286)
       rect(x, 235, 3, 51, white)
       poly(i < S.run.checkpoint ? ice : gold, x, 235, x + 22, 242, x, 251)
+      g.restore()
     }
     for (let a of S.loot)
       if (!a.used && a.x > S.cam - 24 && a.x < S.cam + 664) {
@@ -498,7 +504,7 @@ function hud() {
     s = S.stats
   rect(0, 0, 640, 46, ink)
   label('HP', 10, 17, 13, pink)
-  meter(36, 7, 90, 10, p.h / s.hp, pink)
+  meter(43, 7, 75, 10, p.h / s.hp, pink)
   if (s.armor) meter(36, 19, 90, 3, p.armor / s.armor, ice)
   label('L' + profile.level, 10, 37, 13, ice)
   meter(43, 28, 83, 7, profile.level === 100 ? 1 : profile.xp / required(profile.level), ice)

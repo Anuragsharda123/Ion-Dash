@@ -1,37 +1,4 @@
-// Signed heights are in world pixels above the entry deck. The order of the
-// sections is part of each map, independent of random drops or difficulty.
-const layouts = [
-  'ridge dip',
-  'shaft ridge',
-  'dip crest',
-  'ridge shaft',
-  'crest dip',
-  'shaft crest',
-  'dip ridge',
-  'crest shaft',
-  'ridge crest',
-  'shaft dip',
-  'dip crest',
-  'ridge shaft',
-  'crest ridge',
-  'shaft crest',
-  'dip shaft',
-  'ridge dip',
-  'crest shaft',
-  'dip ridge',
-  'shaft dip',
-  'crest ridge',
-  'ridge shaft',
-  'dip crest',
-  'shaft ridge',
-  'crest shaft',
-  'ridge dip',
-  'shaft crest',
-  'dip shaft',
-  'crest dip',
-  'ridge shaft',
-  'shaft shaft',
-]
+import { routes } from '../config/Routes.js'
 export const baseY = 286
 export const stepHeight = 82
 
@@ -62,100 +29,210 @@ export function camera(world, snap = false, p = world.p) {
   if (p.y <= floor) world.camY = Math.max(p.y - 305, Math.min(p.y - 99, world.camY))
 }
 
-// Insert between existing obstacles so their patrol and pickup IDs survive.
-function stretch(world, cut, length) {
-  for (const a of world.ledges) if (a[0] >= cut) a[0] += length
-  for (const a of world.pits) if (a[0] >= cut) a[0] += length
-  for (const a of [...world.loot, ...world.platforms, ...world.beams]) if (a.x >= cut) a.x += length
-  for (const e of world.en)
-    if (e.base >= cut) {
-      e.base += length
-      e.x += length
+// Compile the same geometry for gameplay and the zone selector. Flat mission
+// spans carry the original teaching encounters, including moving deck anchors.
+export function buildRoute(n) {
+  const [name, minimum, plan] = routes[n]
+  const terrain = [],
+    walls = [],
+    bridges = [],
+    pits = [],
+    spans = [],
+    ledges = []
+  let offset = 0,
+    fixed = n <= 5 ? 0 : 850,
+    flexible = 0
+  const widths = plan.map((part) => {
+    if (typeof part === 'number' || Array.isArray(part)) {
+      const run = typeof part === 'number' ? part : part[0]
+      flexible += run
+      return run
     }
-  world.checkpoints = world.checkpoints.map((x) => (x >= cut ? x + length : x))
-  world.end += length
-}
-
-export function extendRoute(world) {
-  const n = world.stage
-  world.pits = world.pits.map((pair) => [...pair])
-  world.terrain = []
-  world.walls = []
-  world.sections = []
-  // Clear slots between the hand-built decks, then gaps between patrols.
-  const cuts =
-    [
-      [865, 2165],
-      [900, 2340],
-      [920, 2290],
-      [1000, 2830],
-      [990, 2830],
-    ][n - 1] ||
-    [1 + (n % 3), world.ledges.length - 3 - (n % 2)].map((i) => world.ledges[i][0] + 220)
-  const types = layouts[n - 1].split(' ')
-  const original = world.end
+    const run = part.until
+      ? part.until - offset
+      : part.steps
+        ? 705
+        : part.width
+          ? part.width + 320
+          : 380 + part.islands.length * 214
+    if (part.until) offset = part.until
+    fixed += run
+    return run
+  })
+  const scale = Math.max(1, (minimum - fixed) / flexible)
   let x = 0,
     y = baseY
-  const lineTo = (end, height) => {
-    if (end > x) world.terrain.push({ x, y, end, grade: (height - y) / (end - x) })
+  function line(end, to = y) {
+    terrain.push({ x, y, end, grade: (to - y) / (end - x) })
     x = end
-    y = height
+    y = to
   }
-  for (const [i, type] of types.entries()) {
-    const start = cuts[i] + world.end - original
-    const variation = (n * 7 + i * 13) % 5
-    const climb = type === 'shaft'
-    const height = climb
-      ? (n < 8 ? 4 : n < 20 ? 5 : 6) * stepHeight
-      : (type === 'dip' ? -1 : 1) * (110 + variation * 18)
-    const rise = climb ? 448 : 318 + variation * 34
-    const span = 248 + ((n + i) % 3) * 48
-    const run = climb ? Math.ceil(height * 2.25) : 406 + (n % 4) * 24
-    const length = rise + span + run + 180
-    stretch(world, start, length)
-    const left = start + rise,
-      right = left + span,
-      top = baseY - height
-    const section = { type, start, end: start + length, left, right, top }
-    world.sections.push(section)
-    lineTo(start, baseY)
-    if (climb) {
-      lineTo(left, baseY)
-      const wall = { x: left, top, steps: [] }
-      world.walls.push(wall)
-      for (let j = 1; j < height / stepHeight; j++) {
-        const cx = left - ((height / stepHeight - j) % 2 ? 66 : 186)
-        const level = baseY - j * stepHeight
-        // The nominal 140px ledge narrows to 102px inside a shaft.
-        world.ledges.push([cx - 51, level, 102])
-        wall.steps.push({ x: cx, y: level })
-        world.loot.push({ x: cx, y: level - 22, id: '$' })
+  offset = 0
+  for (const [i, part] of plan.entries()) {
+    const end = x + widths[i]
+    if (part.until) {
+      spans.push({
+        from: offset,
+        until: part.until,
+        shift: x - offset,
+        dy: y - baseY,
+      })
+      offset = part.until
+      line(end)
+    } else if (part.steps) {
+      line(x + 405)
+      const wall = {
+        x,
+        bottom: y,
+        top: y - part.steps * stepHeight,
+        steps: [],
       }
-      y = top
-      world.loot.push({ x: left + 62, y: top - 22, id: '+' })
+      walls.push(wall)
+      for (let j = 1; j < part.steps; j++) {
+        const cx = x - ((part.steps - j) % 2 ? 66 : 186)
+        const level = y - j * stepHeight
+        ledges.push([cx - 51, level, 102])
+        wall.steps.push({ x: cx, y: level })
+      }
+      y = wall.top
+      line(end)
+    } else if (part.width || part.islands) {
+      const left = x + 160,
+        right = end - 160
+      pits.push([left, right - left])
+      if (part.islands) {
+        const decks = part.islands.map((rise, j) => [left + 60 + j * 214, y - rise, 154])
+        bridges.push({ left, right, decks })
+        ledges.push(...decks)
+      }
+      line(end)
     } else {
-      lineTo(left, top)
-      for (const f of [0.26, 0.51, 0.76])
-        world.loot.push({ x: start + rise * f, y: baseY - height * f - 23, id: '$' })
-      const mid = (left + right) / 2
-      if (type === 'crest' || type === 'dip') world.pits.push([mid - 42, 84])
-      world.ledges.push([mid - 70, top - 88])
-      world.loot.push({ x: mid, y: top - 110, id: i === 1 ? '+' : '$' })
+      line(x + Math.ceil(widths[i] * scale), Array.isArray(part) ? baseY - part[1] : y)
     }
-    lineTo(right, top)
-    if (type === 'crest') {
-      lineTo(right + run * 0.45, baseY - 36)
-      lineTo(right + run * 0.7, baseY - 36)
+  }
+  if (!spans.length) line(x + 850)
+  return { name, terrain, walls, bridges, pits, ledges, spans, end: x }
+}
+
+function adaptMission(world, route) {
+  const span = (x) => route.spans.find((s) => x < s.until)
+  function shift(obj) {
+    const { shift, dy } = span(obj.x)
+    obj.x += shift
+    if ('y' in obj) obj.y += dy
+    if ('base' in obj) obj.base += shift
+  }
+  for (const a of [...world.platforms, ...world.beams, ...world.en, ...world.loot]) shift(a)
+  for (const deck of world.ledges) {
+    const { shift, dy } = span(deck[0])
+    deck[0] += shift
+    deck[1] += dy
+  }
+  world.pits = world.pits.map(([x, w]) => [x + span(x).shift, w])
+  world.checkpoints = world.checkpoints.map((x) => x + span(x).shift)
+}
+
+// Use the traversable parts of each authored path as encounter slots.
+// Leave the takeoff and landing areas clear near every jump and climb.
+function positions(world, count, margin, wallMargin) {
+  const positions = []
+  for (let x = 215; x < world.end - 940; x += 8) {
+    if (world.walls.some((w) => x > w.x - wallMargin && x < w.x + 220)) continue
+    if (world.pits.some(([l, width]) => x > l - margin && x < l + width + margin)) continue
+    positions.push(x)
+  }
+  return Array.from(
+    { length: count },
+    (_, i) => positions[Math.floor((i * (positions.length - 1)) / (count - 1))],
+  )
+}
+
+function populate(world, kit, attack, life) {
+  const n = world.stage
+  const count = 10 + Math.floor(n / 5)
+  const equipment = [
+    kit[0],
+    n % 3 !== 1 ? 'R' : null,
+    null,
+    '+',
+    null,
+    'A',
+    kit[1],
+    null,
+    '+',
+    null,
+    'A',
+    '+',
+    n % 3 === 1 ? 'R' : null,
+    null,
+    '+',
+    'A',
+  ]
+  const centers = positions(world, count, 150, 420)
+  // Keep the equipment, coin and patrol IDs in campaign order across retries.
+  for (const [i, cx] of centers.entries()) {
+    const y = Math.min(groundAt(world, cx - 70), groundAt(world, cx + 70)) - 65
+    world.ledges.push([cx - 70, y])
+    if (equipment[i]) world.loot.push({ x: cx, y: y - 18, id: equipment[i] })
+    for (let j = 0; j < 2 + (i % 4 < n / 10 - 1 ? 1 : 0); j++) {
+      const type = j === 0 ? n - 1 : Math.max(0, n - 1 - ((i + j) % 6))
+      world.en.push({
+        type,
+        h: 2 + Math.floor(n / 9),
+        cd: attack(j),
+        round: 0,
+      })
     }
-    if (n === 30) {
-      // A short counter-slope breaks up the long descent between the towers.
-      lineTo(right + run * 0.62, baseY - 116)
-      lineTo(right + run * 0.74, baseY - 163)
-    }
-    lineTo(right + run, baseY)
-    lineTo(start + length, baseY)
-    // One guarded exit, clear of the climb. Leave the lower landing safe.
-    const anchor = right + run * (climb ? 0.64 : 0.49)
+  }
+  const enemies = positions(world, world.en.length, 60, 435)
+  world.en.forEach((e, i) => {
+    e.x = e.base = enemies[i] + (i === 0 ? 100 : 0)
+    e.y = groundAt(world, e.x) - 24
+  })
+  const pickup = (x, id) => world.loot.push({ x, y: groundAt(world, x) - 21, id })
+  for (const x of centers) pickup(x - 80, '$')
+  const drop = (id) =>
+    pickup(centers.splice(Math.floor(Math.random() * centers.length), 1)[0] + 80, id)
+  if (n >= 20) pickup(world.end - 805, '+')
+  if (Math.random() < 0.72) drop('B')
+  if (life && Math.random() < 0.45) drop('H')
+  world.maxHP = 24 + n * 2
+  const flags = positions(world, 31, 155, 430)
+  world.checkpoints = [flags[14], world.end - 810]
+}
+
+export function extendRoute(world, kit, attack, life) {
+  const n = world.stage
+  const route = buildRoute(n)
+  const { terrain, walls, bridges, end } = route
+  Object.assign(world, { terrain, walls, bridges, end, camY: 0 })
+  if (route.spans.length) adaptMission(world, route)
+  world.pits.push(...route.pits)
+  world.pits.sort((a, b) => a[0] - b[0])
+  if (!route.spans.length) {
+    world.notice = route.name.toUpperCase()
+    populate(world, kit, attack, life)
+  }
+  const originalLoot = world.loot.length
+  world.ledges.push(...route.ledges)
+  for (const w of walls) {
+    for (const { x, y } of w.steps) world.loot.push({ x, y: y - 22, id: '$' })
+    world.loot.push({ x: w.x + 62, y: w.top - 22, id: '+' })
+  }
+  for (const { decks } of bridges) {
+    for (const [x, y, width] of decks.filter((_, i) => i % 2 === 0))
+      world.loot.push({ x: x + width / 2, y: y - 22, id: '$' })
+  }
+  for (const [x, width] of route.pits) {
+    if (width < 140)
+      world.loot.push({
+        x: x + width / 2,
+        y: groundAt(world, x) - 117,
+        id: '$',
+      })
+  }
+  const guards = positions(world, 9, 105, 455)
+  for (const [i, anchor] of [guards[3], guards[6]].entries()) {
     world.en.push({
       base: anchor,
       x: anchor,
@@ -165,9 +242,11 @@ export function extendRoute(world) {
       cd: 86,
       round: 0,
     })
-    world.loot.push({ x: start + length - 118, y: baseY - 22, id: i === 0 ? '+' : '$' })
+    world.loot.push({
+      x: anchor - 76,
+      y: groundAt(world, anchor - 76) - 22,
+      id: i === 0 ? '+' : '$',
+    })
   }
-  lineTo(world.end, baseY)
-  if (n === 1) world.checkpoints[0] = world.sections[0].end + 255
-  world.camY = 0
+  return originalLoot
 }

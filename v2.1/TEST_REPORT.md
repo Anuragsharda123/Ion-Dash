@@ -1,3 +1,21 @@
+# Ion Dash 3.2.2 verification
+
+All 28 Node tests and four production scenarios passed. Verified the [75-unit HP bar](previews/v3.2.2-hp.png) at 640 and 1280 pixels wide. The [ZIP](release/Ion-Dash-v3.2.2.zip) contains one root index.html matching the tested build by SHA-256.
+
+# Ion Dash 3.2.1 verification
+
+All 28 Node tests and four production scenarios passed. Checked the [shorter HP bar](previews/v3.2.1-hp.png) at 640 and 1280 pixels wide. Verified that the [archive](release/Ion-Dash-v3.2.1.zip) contains only the tested HTML at the root.
+
+# Ion Dash 3.2.0 verification
+
+- All 28 Node tests passed. Even when ignoring distances, slope magnitudes and climb heights, each zone has a different sequence of uphills, downhills, towers, bridges and gaps. All routes passed at base and maximum upgraded movement speed. All 60 checkpoint spawns passed.
+- The [route sheet](previews/v3.2-routes.png) and [zone selector](previews/v3.2-select.png) use the same geometry as the game. Each chart has its own scale.
+- The seed 42 simulations cleared all 30 zones with zero retries on Easy, seven on Normal and 16 on Hard. A separate automated Chrome campaign on Normal cleared all zones with six retries. These runs used automatic fire and earned upgrades.
+- Chrome tests verified all 30 boss encounters, ten weapons, saves, keyboard climbing, touch cancellation and 30 route previews without horizontal button overflow at 844 × 390, 1024 × 768, 390 × 844 and 568 × 320. Touch checks used emulation.
+- The tested 102,297-byte HTML passed standalone, simulated SDK iframe, failed initialization and unavailable SDK checks. The 44,327-byte [release archive](release/Ion-Dash-v3.2.0.zip) contains only that HTML at the root, verified by SHA-256. ZIP digest is `A068D567EE5272E6948E60104FBF963180607778BA18751A8F6E96FA9D987B85`.
+- Verified both silent H.264 previews at 18 seconds, 540 frames and 30 fps. Inspected 18 decoded samples from each. Landscape is 1920 × 1080 and portrait is 1080 × 1620. Scripted inputs and staged starts show the laser gates, a tower climb, Glacier Run, the Ember Spine bridge and Talon. The portrait crop omits the wide HUD.
+- No live portal submission or independent human playtest was performed.
+
 # Ion Dash 3.1.0 verification
 
 - All 27 Node tests passed. Route tests covered every zone at base and maximum upgraded movement, all 60 checkpoint spawns, dash contact on slopes, a blocked dash into a wall, missed jumps and backtracking.

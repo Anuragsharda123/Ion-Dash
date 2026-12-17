@@ -63,63 +63,9 @@ function start(n = 1, carry = false, restart = false) {
   S.intro = 0
   S.bossSeen = false
   const mission = missions[n]
-  if (mission) buildMission(S, mission, (slot) => firstAttack(profile.rank, slot))
-  else {
-    let count = 10 + Math.floor(n / 5)
-    for (let i = 0; i < count; i++) {
-      let x = 145 + i * 365 + (n > 3 && i ? Math.round(36 * sin(i + n)) : 0),
-        y = 210 + Math.round(24 * sin(i * ((n % 5) + 1) + n))
-      S.ledges.push([x, y])
-      let kit = kits[n - 1]
-      let id = [
-        kit[0],
-        n >= 3 && n % 3 !== 1 ? 'R' : null,
-        null,
-        '+',
-        null,
-        'A',
-        kit[1],
-        null,
-        '+',
-        null,
-        'A',
-        '+',
-        n % 3 === 1 ? 'R' : null,
-        null,
-        '+',
-        'A',
-      ][i]
-      if (id) S.loot.push({ x: x + 68, y: y - 18, id })
-      if (n >= 3 && i > 1 && i < count - 1 && (i + n) % Math.max(3, 6 - Math.floor(n / 7)) === 0)
-        S.pits.push([x + 24, 58 + n])
-      for (let j = 0; j < 2 + (i % 4 < n / 10 - 1 ? 1 : 0); j++) {
-        let type = j === 0 ? n - 1 : Math.max(0, n - 1 - ((i + j) % 6))
-        S.en.push({
-          base: x + 180 + j * 78,
-          x: x + 180 + j * 78,
-          y: 262,
-          type,
-          h: 2 + Math.floor(n / 9),
-          cd: firstAttack(profile.rank, j),
-          round: 0,
-        })
-      }
-    }
-    for (const [x] of S.ledges) S.loot.push({ x: x - 34, y: 265, id: '$' })
-    let spots = S.ledges.map(([x]) => x + 150)
-    function drop(id) {
-      let x = spots.splice(Math.floor(Math.random() * spots.length), 1)[0]
-      S.loot.push({ x, y: 265, id })
-    }
-    if (n >= 20) S.loot.push({ x: count * 365 + 56, y: 264, id: '+' })
-    if (Math.random() < 0.72) drop('B')
-    if (S.lives < 5 && !run.items.includes(64) && Math.random() < 0.45) drop('H')
-    S.end = count * 365 + 850
-    S.maxHP = 24 + n * 2
-    S.checkpoints = [S.ledges[Math.floor(count / 2)][0] - 92, S.end - 810]
-  }
-  const originalLoot = S.loot.length
-  extendRoute(S)
+  const attack = (slot) => firstAttack(profile.rank, slot)
+  if (mission) buildMission(S, mission, attack)
+  const originalLoot = extendRoute(S, kits[n - 1], attack, S.lives < 5 && !run.items.includes(64))
   S.en.push({
     armor: mission?.armor || 0,
     base: S.end - 150,
@@ -263,7 +209,8 @@ function tick() {
     tone(185, 0.45)
   }
   for (const beam of S.beams) {
-    if (beam.phase < 90 || Math.abs(beam.x - S.p.x) > 12 || S.p.y < 105) continue
+    if (beam.phase < 90 || Math.abs(beam.x - S.p.x) > 12 || S.p.y < groundAt(S, beam.x) - 181)
+      continue
     if (S.p.dashing) {
       if (!beam.dodged) charge(S.p, 25)
       beam.dodged = true
@@ -357,7 +304,14 @@ function compact(list, keep) {
 function burst(x, y, f, n) {
   if (n >= 30) S.shake = 6
   while (n-- && S.dust.length < 160)
-    S.dust.push({ x, y, u: Math.random() * 8 - 4, v: Math.random() * 7 - 5, l: 20, f })
+    S.dust.push({
+      x,
+      y,
+      u: Math.random() * 8 - 4,
+      v: Math.random() * 7 - 5,
+      l: 20,
+      f,
+    })
 }
 function hurt() {
   if (S.p.safe || S.p.shield) return

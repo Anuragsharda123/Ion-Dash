@@ -1,14 +1,14 @@
-# Ion Dash 3.1.0
+# Ion Dash 3.2.2
 
 Ion Dash is a single-player HTML5 Canvas platformer. Cross 30 zones in 10 regions, fight each region's robots and defeat the boss at the end of each zone. The character, enemies, backgrounds and sound are generated in the browser.
 
-**Play offline** by opening [dist/index.html](dist/index.html). For CrazyGames Basic Launch, use [release/Ion-Dash-v3.1.0.zip](release/Ion-Dash-v3.1.0.zip). It contains a single root `index.html`. The old submission notes describe the earlier build. The cover images and videos in `Media/` remain separate.
+**Play offline** by opening [dist/index.html](dist/index.html). For CrazyGames Basic Launch, use [release/Ion-Dash-v3.2.2.zip](release/Ion-Dash-v3.2.2.zip). It contains a single root `index.html`. The old submission notes describe the earlier build. The cover images and videos in `Media/` remain separate.
 
 ### Slopes and climbs
 
-Every zone has two new terrain sections. Run up and down slopes with the movement controls. Jump pits at the bottom of dips and at the crest of hills. On the first vertical wall in Zone 2, follow the gold arrows and jump between the staggered cyan platforms. A missed jump lets you try again from a lower landing. At the last platform, jump right over the lip to reach a repair pickup.
+Each of the 30 zones has its own route. [Zone select](previews/v3.2-select.png) shows a profile next to every name. Gold marks a vertical climb and pink marks platforms over an open gap. Each chart scales independently to fit. Run up and down slopes with the movement controls. Jump pits at the bottom of dips and at the crest of hills. On the first vertical wall in Zone 2, follow the gold arrows and jump between the staggered cyan platforms. A missed jump lets you try again from a lower landing. At the last platform, jump right over the lip to reach a repair pickup.
 
-There are 18 vertical climbs across 17 zones. Zone 30 has two towers. Total horizontal distance increased by 55% from version 3.0.0. Time spent climbing and fighting varies with your route and gear.
+The campaign includes 26 vertical climbs and 30 broken bridges. Jump from one bridge island to the next as you approach each edge. Compare the stepped descent in Pressure Dive, three towers in Floodgates and high arc in Orbital Arc on the [campaign map](previews/v3.2-routes.png). Each zone is at least as long horizontally as its 3.1.0 counterpart.
 
 ### Opening missions
 
@@ -32,7 +32,7 @@ Run **node tests/balance.js 42** for a repeatable campaign simulation on all thr
 
 ### Visual update
 
-See the [first tower](previews/v3.1-climb.png), [Frozen Peaks descent](previews/v3.1-descent.png) and [Magma Works incline](previews/v3.1-incline.png). Layered skylines, atmospheric lighting, rotating turbines and shadows give the 2D levels more depth.
+Layered skylines, atmospheric lighting, rotating turbines and shadows give the 2D levels more depth.
 
 ## Development
 
@@ -64,7 +64,7 @@ From PowerShell, after building and testing, use the following commands. The des
 
 ```
 New-Item -ItemType Directory -Force -Path release
-Compress-Archive -LiteralPath dist/index.html -DestinationPath release/Ion-Dash-v3.1.0.zip -CompressionLevel Optimal -Force
+Compress-Archive -LiteralPath dist/index.html -DestinationPath release/Ion-Dash-v3.2.2.zip -CompressionLevel Optimal -Force
 ```
 
 Where PowerShell scripts are permitted, `tests/release.ps1` also checks the ZIP entry name and compares SHA-256 hashes. The project does not publish or upload automatically.
@@ -107,6 +107,7 @@ The previous game ran inline in one 48,450-byte HTML file. It used a 640×360 wo
 | --- | --- |
 | `src/main.js` | Fixed-step animation loop with bounded catch-up and slower menu redraws |
 | `src/core/` | Runtime state, zone assembly, simulation, movement, swept collisions, sound, keyboard and pointer input |
+| `src/config/Routes.js`, `src/ui/RouteProfile.js` | Individual zone layouts and elevation charts. Run `node tests/atlas.js` to regenerate the comparison sheet. |
 | `src/core/Terrain.js`, `src/ui/Terrain.js` | Elevation profiles, climb platforms, camera tracking and terrain rendering |
 | `src/config/Missions.js` | First five maps, moving and collapsing platforms and laser cycles |
 | `src/systems/Overdrive.js` | Energy and boost activation |
@@ -121,7 +122,7 @@ The previous game ran inline in one 48,450-byte HTML file. It used a 640×360 wo
 
 ## Saves and recovery
 
-The active key is `ionDash.v2` with schema version 2 and game version 3.1.0. Existing 1.2.0 saves keep their checkpoint numbers and equipment. In Zones 1–5, enemy and pickup lists reset because the maps changed. The first migration backs up the raw values of `ion`, `ionZone`, `ionLives` and `ionProfile` under `ionDash.v2.legacy` when present. The legacy keys are left intact. The migration preserves scores, zone unlocks and wins, spare lives including zero, coins, repair, suits, difficulty, auto fire, music and daily zone information. Valid wins can restore unlocks lost to the old last-life reset. Unrecorded historical spending cannot be reconstructed. Lifetime coins start at the available legacy balance.
+The active key is `ionDash.v2` with schema version 2 and game version 3.2.2. Existing 1.2.0 saves keep their checkpoint numbers and equipment. In Zones 1–5, enemy and pickup lists reset because the maps changed. The first migration backs up the raw values of `ion`, `ionZone`, `ionLives` and `ionProfile` under `ionDash.v2.legacy` when present. The legacy keys are left intact. The migration preserves scores, zone unlocks and wins, spare lives including zero, coins, repair, suits, difficulty, auto fire, music and daily zone information. Valid wins can restore unlocks lost to the old last-life reset. Unrecorded historical spending cannot be reconstructed. Lifetime coins start at the available legacy balance.
 
 Loads validate ranges and IDs, reconstruct available skill points and reject invalid loadouts. Malformed JSON is copied to `ionDash.v2.corrupt` before recovery from legacy values or defaults. A newer unknown schema stays untouched. Important transactions write a single profile immediately. Low-priority events share a 450 ms timer. The Settings reset has a separate confirmation and retains control, difficulty and audio preferences. It does not clear other site storage.
 

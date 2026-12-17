@@ -633,3 +633,32 @@ body.touch.auto #guide:not(:empty) {
     }
   }
 }
+
+.courses {
+  display: grid;
+  gap: 0.35em;
+}
+.courses button {
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.35em;
+  text-align: right;
+  padding: 0.4em 0.55em;
+  font-size: 0.9em;
+  line-height: 1.15;
+}
+.courses svg {
+  width: 44%;
+  height: auto;
+  stroke: var(--cyan);
+  stroke-linecap: butt;
+  stroke-width: 2.4;
+}
+.courses button.primary svg path {
+  stroke: currentColor;
+}
+.courses button:disabled svg {
+  opacity: 0.68;
+}

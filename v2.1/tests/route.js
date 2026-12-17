@@ -16,6 +16,13 @@ export function navigate(world, keys) {
   }
   p.routeTarget = null
   if (p.ground && world.pits.some(([x]) => x - p.x >= 2 && x - p.x < 16)) p.buffer = 7
+  for (const bridge of world.bridges) {
+    if (p.x < bridge.left || p.x > bridge.right || !p.ground) continue
+    for (const [x, y, w] of bridge.decks) {
+      const toEdge = x + w - p.x
+      if (p.y === y && toEdge >= 0 && toEdge < 23) p.buffer = 7
+    }
+  }
   if (p.x > world.end - 350) {
     keys.d = false
     p.face = world.en.at(-1).x > p.x ? 1 : -1

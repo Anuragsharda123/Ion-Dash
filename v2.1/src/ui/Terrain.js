@@ -1,5 +1,5 @@
 import { g, S, ice, gold } from '../core/State.js'
-import { groundAt, climbAt, baseY } from '../core/Terrain.js'
+import { groundAt, climbAt } from '../core/Terrain.js'
 import { surface, glow, line, shape, ellipse, linear } from './Paint.js'
 import { biome } from '../config/Zones.js'
 
@@ -160,9 +160,9 @@ function shafts(tint) {
     // The open side of the lift tower stays transparent to the distant skyline.
     for (const u of [x - 247, x - 129, x - 10]) {
       g.fillStyle = linear(g, u - 6, 0, u + 7, 0, ...steel)
-      g.fillRect(u - 6, w.top, 13, baseY - w.top)
-      line(g, u, w.top, u, baseY, 2, '#101627')
-      for (let y = w.top; y < baseY; y += 41) {
+      g.fillRect(u - 6, w.top, 13, w.bottom - w.top)
+      line(g, u, w.top, u, w.bottom, 2, '#101627')
+      for (let y = w.top; y < w.bottom; y += 41) {
         line(g, u - 6, y, u + 7, y, 4, '#27384b')
         line(g, u - 5, y - 2, u + 6, y - 2, 1, '#98b4cb')
       }
@@ -225,9 +225,9 @@ export function terrain() {
     const x = w.x
     if (x < S.cam - 320 || x > S.cam + 660) continue
     g.fillStyle = linear(g, x, 0, x + 35, 0, ...steel)
-    g.fillRect(x, w.top, 35, baseY - w.top)
-    line(g, x + 5, w.top, x + 5, baseY, 3, tint)
-    for (let y = baseY - 41; y > w.top; y -= 82) {
+    g.fillRect(x, w.top, 35, w.bottom - w.top)
+    line(g, x + 5, w.top, x + 5, w.bottom, 3, tint)
+    for (let y = w.bottom - 41; y > w.top; y -= 82) {
       line(g, x + 2, y, x + 27, y, 7, '#111c2f')
       glow(g, x + 5, y, 18, 25, tint, 0.6)
       for (let i = 0; i < 3; i++) {
@@ -238,14 +238,17 @@ export function terrain() {
     }
     for (let u = x + 54; u < x + 310; u += 236) {
       g.fillStyle = linear(g, u, 0, u + 15, 0, ...steel)
-      g.fillRect(u, w.top + 32, 15, baseY - w.top - 32)
-      for (let y = w.top + 60; y < baseY; y += 90) line(g, u - 1, y, u + 16, y, 5, '#182335')
+      g.fillRect(u, w.top + 32, 15, w.bottom - w.top - 32)
+      for (let y = w.top + 60; y < w.bottom; y += 90) line(g, u - 1, y, u + 16, y, 5, '#182335')
     }
     turbine(x + 180, w.top + 136, tint, 1)
-    if (baseY - w.top > 395) turbine(x + 180, w.top + 328, tint, -1)
+    if (w.bottom - w.top > 395) turbine(x + 180, w.top + 328, tint, -1)
     const current = climbAt(S, S.p.x)
     if (current === w && S.p.y > w.top) {
-      const next = w.steps.find((step) => step.y < S.p.y - 4) || { x: w.x + 50, y: w.top }
+      const next = w.steps.find((step) => step.y < S.p.y - 4) || {
+        x: w.x + 50,
+        y: w.top,
+      }
       const y = next.y - 51 + Math.sin(S.t * 0.09) * 3
       glow(g, next.x, y, 16, 10, ice, 0.85)
       shape(g, '#ffffff', next.x - 8, y - 4, next.x, y + 3, next.x + 8, y - 4, next.x, y + 9)

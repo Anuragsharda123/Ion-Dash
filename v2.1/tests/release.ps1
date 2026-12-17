@@ -4,7 +4,7 @@ $root = Split-Path $PSScriptRoot
 $source = Join-Path $root 'dist/index.html'
 $release = Join-Path $root 'release'
 New-Item -ItemType Directory -Force -Path $release | Out-Null
-$target = Join-Path $release 'Ion-Dash-v3.1.0.zip'
+$target = Join-Path $release 'Ion-Dash-v3.2.2.zip'
 Compress-Archive -LiteralPath $source -DestinationPath $target -CompressionLevel Optimal -Force
 $zip = [IO.Compression.ZipFile]::OpenRead($target)
 try {

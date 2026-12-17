@@ -1,5 +1,19 @@
 # Ion Dash change log
 
+## 3.2.2
+
+- Shortened the HP bar from 83 to 75 canvas units. Health and the other meters are unchanged.
+
+## 3.2.1
+
+- Shortened the HP bar from 90 to 83 canvas units to match the level bar. Starting health stays at 6 HP.
+
+## 3.2.0
+
+- Authored a separate route for every zone. Preserved each zone's minimum distance, the opening teaching encounters and the boss arenas.
+- Added 30 broken bridges and increased the number of vertical climbs to 26. Moved patrols, checkpoints, lasers, platforms and pickups to follow the new terrain.
+- Added route names and elevation charts to zone select, a campaign map and refreshed gameplay videos.
+
 ## 3.1.0
 
 - Extended all 30 zones with two new sections each. Added hills, dips, gaps, additional patrols and 18 vertical climbs in 17 zones.

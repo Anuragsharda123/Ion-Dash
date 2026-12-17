@@ -80,7 +80,10 @@ export function move(p, dx, world, action, stats = movement) {
   p.v += movement.gravity
   p.y += p.v
   const surface = groundAt(world, p.x)
-  const ceiling = Math.min(surface, climbAt(world, p.x)?.top ?? surface) - 195
+  const bridge = world.bridges?.find((b) => p.x >= b.left && p.x <= b.right)
+  const ceiling = bridge
+    ? Math.min(...bridge.decks.map((deck) => deck[1])) - 195
+    : Math.min(surface, climbAt(world, p.x)?.top ?? surface) - 195
   if (p.y < ceiling) {
     p.y = ceiling
     p.v = 0

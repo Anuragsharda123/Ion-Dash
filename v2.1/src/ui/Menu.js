@@ -1,7 +1,8 @@
 import { climbAt } from '../core/Terrain.js'
 import { profile as p, S } from '../core/State.js'
 import { clear, wake } from '../core/Input.js'
-import { missions } from '../config/Missions.js'
+import { routes } from '../config/Routes.js'
+import { profilePaths } from './RouteProfile.js'
 import { start, rescue } from '../core/Engine.js'
 import { tone } from '../core/Audio.js'
 import { sync } from '../integrations/CrazyGamesSDK.js'
@@ -89,7 +90,7 @@ let page = '',
 function home() {
   const zone = S.choice
   const run = p.runs[zone]
-  const name = missions[zone]?.name || worlds[Math.floor((zone - 1) / 3)]
+  const name = routes[zone][0]
   const caption = run?.checkpoint
     ? 'Resume at flag ' + run.checkpoint
     : run || p.wins.includes(zone)
@@ -115,19 +116,26 @@ function zones() {
   return `<div class="row">${dailyButton()}<span>${p.wins.length} / 30 cleared</span></div><div class="grid">${worlds
     .map(
       (world, i) =>
-        `<article><h3>${world}</h3><div class="row">${[1, 2, 3]
+        `<article><h3>${world}</h3><div class="courses">${[1, 2, 3]
           .map((j) => {
             const n = i * 3 + j
+            const { name, path, bridges, climbs } = profilePaths(n)
+            const chart = `<svg aria-hidden="true" viewBox="-2 -2 124 32"><path d="${path}"/><path stroke="var(--gold)" d="${climbs}"/><path stroke="#fd86bc" d="${bridges}"/></svg>`
             return btn(
               'zone-' + n,
-              n +
+              chart +
+                '<span>' +
+                n +
+                ' ' +
+                name +
                 (p.wins.includes(n)
                   ? ' ✓'
                   : n > S.unlocked
                     ? ' ×'
                     : p.runs[n]?.checkpoint
                       ? ' ⚑'
-                      : ''),
+                      : '') +
+                '</span>',
               n > S.unlocked,
               n === S.choice ? 'primary' : '',
             )
